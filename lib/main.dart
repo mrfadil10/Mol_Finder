@@ -27,7 +27,7 @@ class SwiftyProteinApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark, // Default to scientific dark mode
+        themeMode: ThemeMode.dark,
         home: const AppRootNavigator(),
       ),
     );
@@ -46,24 +46,41 @@ class _AppRootNavigatorState extends State<AppRootNavigator> {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+
+    final Widget currentScreen;
     if (!_splashCompleted) {
-      return SplashView(
+      currentScreen = SplashView(
+        key: const ValueKey('splash_view'),
         onSplashComplete: () {
           setState(() {
             _splashCompleted = true;
           });
         },
       );
+    } else if (!authProvider.isAuthenticated) {
+      // Mandatory Security Requirement:
+      // Login View must ALWAYS be displayed when app is launched or resumed from background.
+      currentScreen = const LoginView(key: ValueKey('login_view'));
+    } else {
+      currentScreen = const ProteinListView(key: ValueKey('protein_list_view'));
     }
 
-    final authProvider = context.watch<AuthProvider>();
-
-    // Mandatory Security Requirement:
-    // Login View must ALWAYS be displayed when app is launched or resumed from background.
-    if (!authProvider.isAuthenticated) {
-      return const LoginView();
-    }
-
-    return const ProteinListView();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 550),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
+      child: currentScreen,
+    );
   }
 }

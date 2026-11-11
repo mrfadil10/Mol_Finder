@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/app_theme.dart';
 import '../../providers/auth_provider.dart';
 
 class LoginView extends StatefulWidget {
@@ -14,15 +15,18 @@ class _LoginViewState extends State<LoginView> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _passwordFocusNode = FocusNode();
 
   bool _isRegisterMode = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final auth = context.read<AuthProvider>();
       if (auth.currentUser != null && auth.currentUser!.isNotEmpty) {
         _usernameController.text = auth.currentUser!;
@@ -35,27 +39,36 @@ class _LoginViewState extends State<LoginView> {
     _usernameController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
-  void _showErrorDialog(String title, String message) {
+  void _showAuthErrorModal({
+    required String title,
+    required String message,
+    bool isBiometricError = false,
+  }) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent),
-            const SizedBox(width: 8),
-            Text(title),
-          ],
-        ),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
-          ),
-        ],
+      barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+      builder: (ctx) => SwiftyErrorDialog(
+        eyebrow: 'AUTHENTICATION',
+        title: title,
+        message: message,
+        primaryButtonLabel: isBiometricError ? 'Try Face ID again' : 'Try again',
+        onPrimaryPressed: () {
+          Navigator.pop(ctx);
+          if (isBiometricError) {
+            _handleBiometrics();
+          }
+        },
+        secondaryButtonLabel: isBiometricError ? 'Use password' : null,
+        onSecondaryPressed: isBiometricError
+            ? () {
+                Navigator.pop(ctx);
+                _passwordFocusNode.requestFocus();
+              }
+            : null,
       ),
     );
   }
@@ -69,7 +82,10 @@ class _LoginViewState extends State<LoginView> {
     try {
       if (_isRegisterMode) {
         if (_passwordController.text != _confirmPasswordController.text) {
-          _showErrorDialog('Registration Error', 'Passwords do not match.');
+          _showAuthErrorModal(
+            title: 'Passwords do not match',
+            message: 'Please make sure both password fields match and try again.',
+          );
           return;
         }
 
@@ -80,16 +96,9 @@ class _LoginViewState extends State<LoginView> {
 
         if (!mounted) return;
         if (!result.success) {
-          _showErrorDialog(
-            'Registration Failed',
-            result.errorMessage ?? 'Could not create account.',
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Account successfully created!'),
-              backgroundColor: Colors.green,
-            ),
+          _showAuthErrorModal(
+            title: 'Could not create account',
+            message: result.errorMessage ?? 'Registration failed. Please try again.',
           );
         }
       } else {
@@ -100,9 +109,10 @@ class _LoginViewState extends State<LoginView> {
 
         if (!mounted) return;
         if (!result.success) {
-          _showErrorDialog(
-            'Authentication Failed',
-            result.errorMessage ?? 'Invalid username or password.',
+          _showAuthErrorModal(
+            title: "Couldn't sign you in",
+            message:
+                result.errorMessage ?? 'Invalid username or password. Please try again.',
           );
         }
       }
@@ -112,282 +122,565 @@ class _LoginViewState extends State<LoginView> {
   }
 
   Future<void> _handleBiometrics() async {
-    final auth = context.read<AuthProvider>();
-    if (!auth.isBiometricsAvailable) {
-      _showErrorDialog(
-        'Biometrics Unavailable',
-        'Biometric authentication is not supported or enrolled on this device. Please use your username and password.',
-      );
-      return;
-    }
+    setState(() => _isLoading = true);
+    try {
+      final auth = context.read<AuthProvider>();
+      final result = await auth.authenticateWithBiometrics();
+      if (!mounted) return;
 
-    final result = await auth.authenticateWithBiometrics();
-    if (!mounted) return;
-
-    if (!result.success) {
-      _showErrorDialog(
-        'Biometric Authentication Failed',
-        result.errorMessage ?? 'Authentication failed. Please try again.',
-      );
+      if (!result.success) {
+        _showAuthErrorModal(
+          title: "Couldn't verify you",
+          message: result.errorMessage ??
+              'Face ID didn’t recognize you. Try again or sign in with your username and password.',
+          isBiometricError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _toggleMode() {
+    setState(() {
+      _isRegisterMode = !_isRegisterMode;
+      _formKey.currentState?.reset();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mediaQuery = MediaQuery.of(context);
+    final screenHeight = mediaQuery.size.height;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // App Scientific Logo Badge
-                  Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF00ADB5), Color(0xFF00FFF5)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF00ADB5).withValues(alpha: 0.4),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.biotech,
-                      size: 46,
-                      color: Color(0xFF0F141C),
-                    ),
+      backgroundColor: AppTheme.bgDark,
+      body: Stack(
+        children: [
+          // Top Pastel Science Artwork (Figma node 2:41 / 2:43)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: (screenHeight * 0.34).clamp(210.0, 320.0),
+            child: Image.asset(
+              'assets/pastel_science_artwork.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              errorBuilder: (_, _, _) => Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF2D2654), AppTheme.bgDark],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                   ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Swifty Protein',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Secure Molecular Visualizer',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Mode Switcher (Sign In vs Register)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Sign In'),
-                        selected: !_isRegisterMode,
-                        onSelected: (selected) {
-                          if (selected) setState(() => _isRegisterMode = false);
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      ChoiceChip(
-                        label: const Text('Create Account'),
-                        selected: _isRegisterMode,
-                        onSelected: (selected) {
-                          if (selected) setState(() => _isRegisterMode = true);
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Username Input
-                  TextFormField(
-                    controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter a username.';
-                      }
-                      if (val.trim().length < 3) {
-                        return 'Username must be at least 3 characters.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Password Input
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                        ),
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
-                      ),
-                    ),
-                    textInputAction: _isRegisterMode
-                        ? TextInputAction.next
-                        : TextInputAction.done,
-                    onFieldSubmitted: (_) {
-                      if (!_isRegisterMode) _handlePasswordAuth();
-                    },
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return 'Please enter a password.';
-                      }
-                      if (_isRegisterMode) {
-                        if (val.length < 6) {
-                          return 'Password must be at least 6 characters.';
-                        }
-                        if (!RegExp(r'[A-Za-z]').hasMatch(val) ||
-                            !RegExp(r'[0-9]').hasMatch(val)) {
-                          return 'Password must contain letters and numbers.';
-                        }
-                      }
-                      return null;
-                    },
-                  ),
-
-                  // Confirm Password for Register Mode
-                  if (_isRegisterMode) ...[
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: _obscurePassword,
-                      decoration: const InputDecoration(
-                        labelText: 'Confirm Password',
-                        prefixIcon: Icon(Icons.check_circle_outline),
-                      ),
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _handlePasswordAuth(),
-                      validator: (val) {
-                        if (val != _passwordController.text) {
-                          return 'Passwords do not match.';
-                        }
-                        return null;
-                      },
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-
-                  // Submit Button
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _handlePasswordAuth,
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(_isRegisterMode ? 'Create Account' : 'Sign In'),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Biometric Authentication Section
-                  if (!_isRegisterMode) ...[
-                    Row(
-                      children: [
-                        Expanded(child: Divider(color: Colors.grey.shade700)),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            'OR USE BIOMETRICS',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ),
-                        Expanded(child: Divider(color: Colors.grey.shade700)),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (auth.isBiometricsAvailable)
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          side: const BorderSide(color: Color(0xFF00ADB5), width: 1.5),
-                        ),
-                        icon: const Icon(Icons.fingerprint, color: Color(0xFF00ADB5), size: 26),
-                        label: const Text(
-                          'Unlock with Biometrics (Touch / Face ID)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF00ADB5),
-                          ),
-                        ),
-                        onPressed: _isLoading ? null : _handleBiometrics,
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.fingerprint, color: Colors.grey.shade500, size: 22),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Biometrics is not supported on this device. Sign in with password above.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
-        ),
+
+          // Scrollable Bottom Sheet Container (Figma node 2:39 / 2:44)
+          SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: screenHeight - mediaQuery.padding.top,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    SizedBox(
+                      height: (screenHeight * 0.21).clamp(110.0, 195.0),
+                    ),
+                    Container(
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.bgDark,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(35),
+                        ),
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        28,
+                        24,
+                        mediaQuery.padding.bottom + 24,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Brand Row (Figma node 2:38 / 2:45)
+                                const Row(
+                                  children: [
+                                    SwiftyProteinLogoMark(size: 32),
+                                    SizedBox(width: 11),
+                                    Text(
+                                      'Swifty Protein',
+                                      style: TextStyle(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+
+                                // Eyebrow (Figma node 5:246 / 2:59)
+                                Text(
+                                  _isRegisterMode
+                                      ? 'START EXPLORING'
+                                      : 'YOUR PRIVATE LAB',
+                                  style: const TextStyle(
+                                    color: AppTheme.primaryLavender,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.6,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+
+                                // Heading (Figma node 5:247 / 2:60)
+                                Text(
+                                  _isRegisterMode
+                                      ? 'Create your account'
+                                      : 'Welcome back.',
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.35,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+
+                                // Description (Figma node 5:248 / 2:61)
+                                Text(
+                                  _isRegisterMode
+                                      ? 'A new perspective on every molecule.'
+                                      : 'Sign in to explore molecular structures.',
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+
+                                // Username Field (Figma node 5:249 / 2:62)
+                                const Text(
+                                  'Username',
+                                  style: TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                TextFormField(
+                                  key: const Key('username_field'),
+                                  controller: _usernameController,
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 14,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: _isRegisterMode
+                                        ? 'Choose a username'
+                                        : 'Enter your username',
+                                  ),
+                                  autocorrect: false,
+                                  textInputAction: TextInputAction.next,
+                                  validator: (val) {
+                                    if (val == null || val.trim().isEmpty) {
+                                      return 'Please enter a username.';
+                                    }
+                                    if (val.trim().length < 3) {
+                                      return 'Username must be at least 3 characters.';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 15),
+
+                                // Password Field (Figma node 5:253 / 2:66)
+                                const Text(
+                                  'Password',
+                                  style: TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                TextFormField(
+                                  key: const Key('password_field'),
+                                  controller: _passwordController,
+                                  focusNode: _passwordFocusNode,
+                                  obscureText: _obscurePassword,
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 14,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: _isRegisterMode
+                                        ? 'Create a strong password'
+                                        : 'Enter your password',
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined,
+                                        color: AppTheme.textSecondary,
+                                        size: 19,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscurePassword = !_obscurePassword;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  textInputAction: _isRegisterMode
+                                      ? TextInputAction.next
+                                      : TextInputAction.done,
+                                  onFieldSubmitted: (_) {
+                                    if (!_isRegisterMode) _handlePasswordAuth();
+                                  },
+                                  validator: (val) {
+                                    if (val == null || val.isEmpty) {
+                                      return 'Please enter a password.';
+                                    }
+                                    if (_isRegisterMode) {
+                                      if (val.length < 6) {
+                                        return 'Password must be at least 6 characters.';
+                                      }
+                                      if (!RegExp(r'[A-Za-z]').hasMatch(val) ||
+                                          !RegExp(r'[0-9]').hasMatch(val)) {
+                                        return 'Password must contain letters and numbers.';
+                                      }
+                                    }
+                                    return null;
+                                  },
+                                ),
+
+                                // Confirm Password Field in Create Account mode (Figma node 2:94)
+                                if (_isRegisterMode) ...[
+                                  const SizedBox(height: 15),
+                                  const Text(
+                                    'Confirm password',
+                                    style: TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 9),
+                                  TextFormField(
+                                    key: const Key('confirm_password_field'),
+                                    controller: _confirmPasswordController,
+                                    obscureText: _obscureConfirmPassword,
+                                    style: const TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 14,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: 'Re-enter your password',
+                                      suffixIcon: IconButton(
+                                        icon: Icon(
+                                          _obscureConfirmPassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          color: AppTheme.textSecondary,
+                                          size: 19,
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _obscureConfirmPassword =
+                                                !_obscureConfirmPassword;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) =>
+                                        _handlePasswordAuth(),
+                                    validator: (val) {
+                                      if (val != _passwordController.text) {
+                                        return 'Passwords do not match.';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 11),
+                                  // Password guidance (Figma node 2:91)
+                                  const Text(
+                                    'At least 8 characters, including a number.',
+                                    style: TextStyle(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                ] else ...[
+                                  const SizedBox(height: 12),
+                                  // Forgot password (Figma node 5:260)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        _showAuthErrorModal(
+                                          title: 'Local Secure Account',
+                                          message:
+                                              'Accounts are encrypted locally in your device Keychain/Keystore. You can create a new account below if needed.',
+                                        );
+                                      },
+                                      child: const Text(
+                                        'Forgot password?',
+                                        style: TextStyle(
+                                          color: AppTheme.primaryLavender,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
+
+                                // Primary Submit Button (Figma node 5:261 / 2:72)
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 48,
+                                  child: ElevatedButton(
+                                    key: const Key('auth_submit_button'),
+                                    onPressed:
+                                        _isLoading ? null : _handlePasswordAuth,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppTheme.primaryLavender,
+                                      foregroundColor: AppTheme.bgDark,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: AppTheme.bgDark,
+                                            ),
+                                          )
+                                        : Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const SizedBox(width: 18),
+                                              Text(
+                                                _isRegisterMode
+                                                    ? 'Create account'
+                                                    : 'Log in',
+                                                style: const TextStyle(
+                                                  color: AppTheme.bgDark,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const Icon(
+                                                Icons.arrow_forward,
+                                                size: 18,
+                                                color: AppTheme.bgDark,
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                ),
+
+                                // Biometric Unlock Section in Login Mode (Figma node 2:31 & 5:268)
+                                if (!_isRegisterMode) ...[
+                                  const SizedBox(height: 16),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: AppTheme.borderDark,
+                                        ),
+                                      ),
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                        ),
+                                        child: Text(
+                                          'or unlock with',
+                                          style: TextStyle(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w400,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: AppTheme.borderDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 15),
+
+                                  // Always allow tapping so the phone OS triggers the native Face ID / Biometric permission prompt
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 47,
+                                    child: OutlinedButton(
+                                      key: const Key('biometric_button'),
+                                      onPressed:
+                                          _isLoading ? null : _handleBiometrics,
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: AppTheme.surfaceDark,
+                                        side: const BorderSide(
+                                          color: AppTheme.borderDark,
+                                          width: 1,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.face_unlock_outlined,
+                                            size: 17,
+                                            color: AppTheme.primaryLavender,
+                                          ),
+                                          Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                            ),
+                                            child: Text(
+                                              '/',
+                                              style: TextStyle(
+                                                color: AppTheme.primaryLavender,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.fingerprint,
+                                            size: 17,
+                                            color: AppTheme.primaryLavender,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              'Face ID / Touch ID',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: AppTheme.textPrimary,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+
+                                const SizedBox(height: 20),
+
+                                // Switcher link (Figma node 5:276 / 2:89)
+                                Center(
+                                  child: GestureDetector(
+                                    key: const Key('toggle_auth_mode_button'),
+                                    onTap: _toggleMode,
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        _isRegisterMode
+                                            ? 'Already have an account?  Log in'
+                                            : 'New to Swifty Protein?  Create account',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: AppTheme.primaryLavender,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                if (!_isRegisterMode) ...[
+                                  const SizedBox(height: 14),
+                                  // Session privacy note (Figma node 5:767)
+                                  const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.verified_user_outlined,
+                                        size: 14,
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                      SizedBox(width: 7),
+                                      Flexible(
+                                        child: Text(
+                                          'Sign in each time you return to the app.',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

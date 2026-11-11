@@ -26,6 +26,8 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Swifty Protein requires biometric authentication to secure your molecular data.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

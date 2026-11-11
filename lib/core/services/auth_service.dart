@@ -25,7 +25,7 @@ class AuthService {
   static const String _saltPrefix = 'salt_';
   static const String _lastUserKey = 'last_authenticated_user';
 
-  /// Hashes a password with salt using 10,000 rounds of HMAC-SHA256
+  /// Hashes a password with salt using 5,000 rounds of HMAC-SHA256
   static String hashPassword(String password, String salt) {
     var key = utf8.encode(password);
     var bytes = utf8.encode(salt);
@@ -88,7 +88,9 @@ class AuthService {
     // Check if user already exists
     final existing = await _storage.read(key: '$_usersPrefix$cleanUser');
     if (existing != null) {
-      return const AuthResult.failure('Username already exists. Please choose another.');
+      return const AuthResult.failure(
+        'Username already exists. Please choose another.',
+      );
     }
 
     final salt = _generateSalt();
@@ -102,7 +104,10 @@ class AuthService {
   }
 
   /// Logs in with username and password
-  static Future<AuthResult> loginWithPassword(String username, String password) async {
+  static Future<AuthResult> loginWithPassword(
+    String username,
+    String password,
+  ) async {
     final cleanUser = username.trim().toLowerCase();
     final storedHash = await _storage.read(key: '$_usersPrefix$cleanUser');
     final storedSalt = await _storage.read(key: '$_saltPrefix$cleanUser');
@@ -120,29 +125,28 @@ class AuthService {
     }
   }
 
-  /// Checks if biometrics is supported on the hardware
+  /// Checks if biometrics or device authentication is supported on the hardware.
+  /// Note: On iOS, `canCheckBiometrics` can be false until the user is prompted
+  /// for Face ID permission via `authenticate()`, so we check `isDeviceSupported()`
+  /// as well to allow triggering the OS permission prompt.
   static Future<bool> isBiometricsAvailable() async {
     try {
       final canCheck = await _localAuth.canCheckBiometrics;
       final isDeviceSupported = await _localAuth.isDeviceSupported();
-      return canCheck && isDeviceSupported;
+      return canCheck || isDeviceSupported;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 
-  /// Authenticates using biometrics (Fingerprint / Face ID / Iris)
+  /// Authenticates using biometrics (Face ID / Touch ID / Fingerprint).
+  /// Calls `_localAuth.authenticate` directly so the OS always triggers the
+  /// native Face ID / Biometric permission dialog when tapped.
   static Future<AuthResult> authenticateWithBiometrics() async {
     try {
-      final available = await isBiometricsAvailable();
-      if (!available) {
-        return const AuthResult.failure(
-          'Biometric authentication is not supported or not enrolled on this device.',
-        );
-      }
-
       final authenticated = await _localAuth.authenticate(
-        localizedReason: 'Authenticate to access Swifty Protein molecular database',
+        localizedReason:
+            'Allow Swifty Protein to use Face ID / Touch ID to access your molecular library',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );
@@ -150,14 +154,55 @@ class AuthService {
       if (authenticated) {
         return const AuthResult.success();
       } else {
-        return const AuthResult.failure('Authentication failed. Please try again.');
+        return const AuthResult.failure(
+          'Face ID didn’t recognize you. Try again or sign in with your username and password.',
+        );
+      }
+    } on LocalAuthException catch (e) {
+      switch (e.code) {
+        case LocalAuthExceptionCode.noBiometricsEnrolled:
+        case LocalAuthExceptionCode.noCredentialsSet:
+          // Try falling back to device authentication (prompts OS biometric/passcode sheet)
+          try {
+            final fallbackAuth = await _localAuth.authenticate(
+              localizedReason:
+                  'Allow Swifty Protein to authenticate and unlock your molecular library',
+              biometricOnly: false,
+              persistAcrossBackgrounding: true,
+            );
+            if (fallbackAuth) {
+              return const AuthResult.success();
+            }
+          } catch (_) {}
+          return const AuthResult.failure(
+            'Face ID / Touch ID is not enrolled or permission was denied in Settings. Please enable Face ID for Swifty Protein in Settings or use your password.',
+          );
+        case LocalAuthExceptionCode.noBiometricHardware:
+          return const AuthResult.failure(
+            'Biometric hardware is not available on this device. Please sign in with your username and password.',
+          );
+        case LocalAuthExceptionCode.temporaryLockout:
+        case LocalAuthExceptionCode.biometricLockout:
+          return const AuthResult.failure(
+            'Too many failed attempts. Biometrics is locked out. Please sign in with your username and password.',
+          );
+        case LocalAuthExceptionCode.userCanceled:
+        case LocalAuthExceptionCode.systemCanceled:
+          return const AuthResult.failure(
+            'Biometric authentication was canceled. Try again or sign in with your username and password.',
+          );
+        default:
+          return AuthResult.failure(
+            e.description ??
+                'Face ID didn’t recognize you. Try again or sign in with your username and password.',
+          );
       }
     } on PlatformException catch (e) {
       switch (e.code) {
         case 'NotAvailable':
         case 'NotEnrolled':
           return const AuthResult.failure(
-            'Biometrics not enrolled. Please configure in device settings.',
+            'Face ID / Touch ID permission is not enabled or not enrolled. Please allow Face ID in Settings or use your password.',
           );
         case 'LockedOut':
         case 'PermanentlyLockedOut':
@@ -165,10 +210,14 @@ class AuthService {
             'Too many failed attempts. Biometrics locked out. Please use password.',
           );
         default:
-          return AuthResult.failure(e.message ?? 'Biometric authentication failed.');
+          return AuthResult.failure(
+            e.message ?? 'Biometric authentication failed. Please try again.',
+          );
       }
     } catch (e) {
-      return AuthResult.failure('Authentication error: ${e.toString()}');
+      return const AuthResult.failure(
+        'Face ID didn’t recognize you. Try again or sign in with your username and password.',
+      );
     }
   }
 

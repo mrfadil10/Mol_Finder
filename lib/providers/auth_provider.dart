@@ -4,8 +4,9 @@ import '../core/services/auth_service.dart';
 class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _isAuthenticated = false;
   String? _currentUser;
-  bool _isBiometricsAvailable = false;
+  bool _isBiometricsAvailable = true;
   bool _isCheckingBiometrics = true;
+  bool _isAuthenticatingBiometrics = false;
   String? _errorMessage;
 
   bool get isAuthenticated => _isAuthenticated;
@@ -35,7 +36,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// - Even if the user was previously authenticated"
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    // Do not lock while the native OS Face ID / Biometric permission sheet is active
+    if (_isAuthenticatingBiometrics) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
       // App went to background - lock immediately!
       lockSession();
     }
@@ -78,15 +84,21 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<AuthResult> authenticateWithBiometrics() async {
     _errorMessage = null;
-    final result = await AuthService.authenticateWithBiometrics();
-    if (result.success) {
-      _isAuthenticated = true;
-      notifyListeners();
-    } else {
-      _errorMessage = result.errorMessage;
-      notifyListeners();
+    _isAuthenticatingBiometrics = true;
+    try {
+      final result = await AuthService.authenticateWithBiometrics();
+      _isBiometricsAvailable = await AuthService.isBiometricsAvailable();
+      if (result.success) {
+        _isAuthenticated = true;
+        notifyListeners();
+      } else {
+        _errorMessage = result.errorMessage;
+        notifyListeners();
+      }
+      return result;
+    } finally {
+      _isAuthenticatingBiometrics = false;
     }
-    return result;
   }
 
   void logout() {
