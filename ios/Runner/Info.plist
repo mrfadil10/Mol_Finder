@@ -6,6 +6,10 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Swifty Protein requires biometric authentication to secure your molecular data.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Swifty Protein requires permission to save molecular screenshots to your Photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Swifty Protein requires permission to access your Photos.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

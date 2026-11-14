@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/app_theme.dart';
+import '../../core/services/share_service.dart';
 import '../../models/atom.dart';
 import '../../models/molecule.dart';
-import '../../core/services/share_service.dart';
 import 'render/camera.dart';
+import 'render/projection.dart';
 import 'widgets/atom_info_sheet.dart';
 import 'widgets/molecule_painter.dart';
+import 'widgets/visualizer_controls.dart';
 
 class ProteinView extends StatefulWidget {
   final Molecule molecule;
@@ -19,7 +22,10 @@ class _ProteinViewState extends State<ProteinView> {
   final GlobalKey _boundaryKey = GlobalKey();
   late OrbitCamera _camera;
 
+  VisualizationMode _mode = VisualizationMode.ballAndStick;
   Atom? _selectedAtom;
+  bool _showLabels = false;
+  bool _highlightSameElement = true;
   bool _isSharing = false;
 
   // Scale & drag gesture tracking
@@ -41,6 +47,9 @@ class _ProteinViewState extends State<ProteinView> {
       molecule: widget.molecule,
       camera: _camera,
       selectedAtom: _selectedAtom,
+      mode: _mode,
+      showLabels: _showLabels,
+      highlightSameElement: _highlightSameElement,
     );
   }
 
@@ -90,6 +99,17 @@ class _ProteinViewState extends State<ProteinView> {
     });
   }
 
+  // Bonus VII.3: Center on atom when double-tapped
+  void _handleDoubleTap() {
+    if (_selectedAtom != null) {
+      setState(() {
+        _camera.target = _selectedAtom!.position;
+        _camera.pan = Offset.zero;
+        _updatePainter();
+      });
+    }
+  }
+
   Future<void> _shareScreenshot() async {
     if (_isSharing) return;
     setState(() => _isSharing = true);
@@ -115,11 +135,110 @@ class _ProteinViewState extends State<ProteinView> {
     }
   }
 
+  void _showLigandDetailsDialog() {
+    final mol = widget.molecule;
+    final counts = mol.elementCounts;
+
+    showDialog(
+      context: context,
+      barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: AppTheme.modalBg,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.modalBorder, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const SwiftyProteinLogoMark(size: 26),
+                  const SizedBox(width: 10),
+                  Text(
+                    'LIGAND ${mol.id}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (mol.name.isNotEmpty) ...[
+                Text(
+                  mol.name,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                'Formula: ${mol.formula.isNotEmpty ? mol.formula : "N/A"}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.primaryLavender,
+                ),
+              ),
+              if (mol.formulaWeight > 0)
+                Text(
+                  'Weight: ${mol.formulaWeight.toStringAsFixed(2)} g/mol',
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                'Atoms: ${mol.atoms.length}  •  Bonds: ${mol.bonds.length}',
+                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: counts.entries.map((e) {
+                  return Chip(
+                    backgroundColor: AppTheme.bgDark,
+                    side: const BorderSide(color: AppTheme.borderDark),
+                    label: Text(
+                      '${e.key}: ${e.value}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryLavender,
+                    foregroundColor: AppTheme.bgDark,
+                  ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Ligand ${widget.molecule.id}'),
             if (widget.molecule.formula.isNotEmpty)
@@ -131,18 +250,9 @@ class _ProteinViewState extends State<ProteinView> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.center_focus_strong),
-            tooltip: 'Reset Camera',
-            onPressed: () {
-              setState(() {
-                _camera.reset(
-                  widget.molecule.centerOfMass,
-                  widget.molecule.boundingRadius,
-                );
-                _selectedAtom = null;
-                _updatePainter();
-              });
-            },
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'Ligand Details',
+            onPressed: _showLigandDetailsDialog,
           ),
           IconButton(
             icon: _isSharing
@@ -167,6 +277,7 @@ class _ProteinViewState extends State<ProteinView> {
               onScaleStart: _onScaleStart,
               onScaleUpdate: _onScaleUpdate,
               onTapUp: _handleTapUp,
+              onDoubleTap: _handleDoubleTap,
               child: SizedBox.expand(
                 child: CustomPaint(
                   painter: _painter,
@@ -176,7 +287,6 @@ class _ProteinViewState extends State<ProteinView> {
           ),
 
           // Atom Information Tooltip/Overlay (Mandatory VI.4)
-          // Displays when an atom is tapped, disappears when tapped outside
           if (_selectedAtom != null)
             Positioned(
               top: 10,
@@ -192,6 +302,46 @@ class _ProteinViewState extends State<ProteinView> {
                 },
               ),
             ),
+
+          // Bonus VII.1 & VII.3: Visualizer Controls (Model switch, Labels, Highlight, Reset)
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: VisualizerControls(
+              currentMode: _mode,
+              onModeChanged: (newMode) {
+                setState(() {
+                  _mode = newMode;
+                  _updatePainter();
+                });
+              },
+              showLabels: _showLabels,
+              onToggleLabels: (val) {
+                setState(() {
+                  _showLabels = val;
+                  _updatePainter();
+                });
+              },
+              highlightSameElement: _highlightSameElement,
+              onToggleHighlight: (val) {
+                setState(() {
+                  _highlightSameElement = val;
+                  _updatePainter();
+                });
+              },
+              onResetCamera: () {
+                setState(() {
+                  _camera.reset(
+                    widget.molecule.centerOfMass,
+                    widget.molecule.boundingRadius,
+                  );
+                  _selectedAtom = null;
+                  _updatePainter();
+                });
+              },
+            ),
+          ),
         ],
       ),
     );

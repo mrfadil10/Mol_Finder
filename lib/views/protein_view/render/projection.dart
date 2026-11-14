@@ -5,6 +5,14 @@ import '../../../models/atom.dart';
 import '../../../models/bond.dart';
 import 'camera.dart';
 
+/// Bonus VII.1: Multiple Visualization Models
+enum VisualizationMode {
+  ballAndStick,
+  spaceFilling, // CPK Van der Waals radii
+  stick,        // Emphasized bonds, tiny/no spheres
+  wireframe,    // Lines only, no spheres
+}
+
 abstract class RenderItem {
   double get depth;
 }
@@ -16,6 +24,7 @@ class ProjectedAtomItem extends RenderItem {
   final double depth;
   final double screenRadius;
   final bool isSelected;
+  final bool isHighlighted;
 
   ProjectedAtomItem({
     required this.atom,
@@ -23,6 +32,7 @@ class ProjectedAtomItem extends RenderItem {
     required this.depth,
     required this.screenRadius,
     this.isSelected = false,
+    this.isHighlighted = false,
   });
 }
 

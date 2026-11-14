@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/protein_list_provider.dart';
 import '../protein_view/protein_view.dart';
@@ -39,24 +40,22 @@ class _ProteinListViewState extends State<ProteinListView> {
       final errorMsg = provider.errorMessage ?? 'Failed to load ligand data.';
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.error_outline, color: Colors.redAccent),
-              SizedBox(width: 8),
-              Text('Error'),
-            ],
-          ),
-          content: Text(errorMsg),
-          actions: [
-            TextButton(
-              onPressed: () {
-                provider.clearError();
-                Navigator.pop(ctx);
-              },
-              child: const Text('OK'),
-            ),
-          ],
+        barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+        builder: (ctx) => SwiftyErrorDialog(
+          eyebrow: 'LIGAND FETCH ERROR',
+          title: 'Could not load ligand',
+          message: errorMsg,
+          primaryButtonLabel: 'Try again',
+          onPrimaryPressed: () {
+            provider.clearError();
+            Navigator.pop(ctx);
+            _handleSelectLigand(provider, ligandId);
+          },
+          secondaryButtonLabel: 'Dismiss',
+          onSecondaryPressed: () {
+            provider.clearError();
+            Navigator.pop(ctx);
+          },
         ),
       );
     }
@@ -67,10 +66,24 @@ class _ProteinListViewState extends State<ProteinListView> {
     final listProvider = context.watch<ProteinListProvider>();
     final authProvider = context.read<AuthProvider>();
     final displayList = listProvider.filteredLigands;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Swifty Protein'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Swifty Protein'),
+            Text(
+              'Your molecular library',
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? AppTheme.textSecondary : Colors.grey.shade600,
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.lock_outline),
@@ -118,9 +131,7 @@ class _ProteinListViewState extends State<ProteinListView> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.grey.shade400
-                        : Colors.grey.shade600,
+                    color: isDark ? AppTheme.textSecondary : Colors.grey.shade600,
                   ),
                 ),
                 if (listProvider.isLoadingMolecule)
@@ -129,12 +140,18 @@ class _ProteinListViewState extends State<ProteinListView> {
                       const SizedBox(
                         width: 12,
                         height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.primaryLavender,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Fetching ${listProvider.loadingLigandId}...',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF00ADB5)),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.primaryLavender,
+                        ),
                       ),
                     ],
                   ),

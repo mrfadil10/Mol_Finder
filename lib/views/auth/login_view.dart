@@ -150,6 +150,7 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final mediaQuery = MediaQuery.of(context);
     final screenHeight = mediaQuery.size.height;
 
@@ -557,8 +558,10 @@ class _LoginViewState extends State<LoginView> {
                                     height: 47,
                                     child: OutlinedButton(
                                       key: const Key('biometric_button'),
-                                      onPressed:
-                                          _isLoading ? null : _handleBiometrics,
+                                      // If the device does not support biometrics, option is disabled (Subject VI.2)
+                                      onPressed: (_isLoading || !auth.isBiometricsAvailable)
+                                          ? null
+                                          : _handleBiometrics,
                                       style: OutlinedButton.styleFrom(
                                         backgroundColor: AppTheme.surfaceDark,
                                         side: const BorderSide(

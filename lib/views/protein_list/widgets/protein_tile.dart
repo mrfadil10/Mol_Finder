@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_theme.dart';
 
 class ProteinTile extends StatelessWidget {
   final String ligandId;
@@ -24,17 +25,17 @@ class ProteinTile extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2836) : const Color(0xFFE0F2F1),
+            color: isDark ? AppTheme.surfaceDark : const Color(0xFFF3EFFF),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: const Color(0xFF00ADB5).withValues(alpha: 0.4),
+              color: AppTheme.primaryLavender.withValues(alpha: 0.4),
               width: 1.5,
             ),
           ),
           child: const Center(
             child: Icon(
               Icons.science_outlined,
-              color: Color(0xFF00ADB5),
+              color: AppTheme.primaryLavender,
               size: 22,
             ),
           ),
@@ -51,7 +52,7 @@ class ProteinTile extends StatelessWidget {
           'RCSB Ligand',
           style: TextStyle(
             fontSize: 12,
-            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+            color: isDark ? AppTheme.textSecondary : Colors.grey.shade600,
           ),
         ),
         trailing: isLoading
