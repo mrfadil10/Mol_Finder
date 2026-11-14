@@ -8,10 +8,11 @@ import '../../models/molecule.dart';
 
 class ShareService {
   /// Captures a screenshot from a [GlobalKey] attached to a [RepaintBoundary],
-  /// saves it as a PNG file, and opens the native platform Share Sheet.
+  /// saves it as a PNG or JPEG file, and opens the native platform Share Sheet.
   static Future<bool> captureAndShare(
     GlobalKey boundaryKey, {
     required Molecule molecule,
+    bool isJpeg = false,
     Rect? sharePositionOrigin,
   }) async {
     try {
@@ -24,7 +25,7 @@ class ShareService {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return false;
 
-      final pngBytes = byteData.buffer.asUint8List();
+      final imageBytes = byteData.buffer.asUint8List();
 
       final tempDir = await getTemporaryDirectory();
       final shareDir = Directory('${tempDir.path}/shares');
@@ -32,8 +33,10 @@ class ShareService {
         await shareDir.create(recursive: true);
       }
 
-      final file = File('${shareDir.path}/ligand_${molecule.id}.png');
-      await file.writeAsBytes(pngBytes);
+      final ext = isJpeg ? 'jpg' : 'png';
+      final mime = isJpeg ? 'image/jpeg' : 'image/png';
+      final file = File('${shareDir.path}/ligand_${molecule.id}.$ext');
+      await file.writeAsBytes(imageBytes);
 
       // Custom message with ligand details (Bonus VII.5)
       final formulaStr = molecule.formula.isNotEmpty ? molecule.formula : 'Unknown';
@@ -46,7 +49,7 @@ class ShareService {
 
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(file.path, mimeType: 'image/png', name: '${molecule.id}.png')],
+          files: [XFile(file.path, mimeType: mime, name: '${molecule.id}.$ext')],
           text: message,
           subject: 'Ligand ${molecule.id} - Swifty Protein',
           sharePositionOrigin: sharePositionOrigin,

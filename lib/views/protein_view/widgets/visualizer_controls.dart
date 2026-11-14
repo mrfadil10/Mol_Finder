@@ -9,6 +9,10 @@ class VisualizerControls extends StatelessWidget {
   final ValueChanged<bool> onToggleLabels;
   final bool highlightSameElement;
   final ValueChanged<bool> onToggleHighlight;
+  final bool isMeasuring;
+  final ValueChanged<bool> onToggleMeasure;
+  final bool isAutoRotating;
+  final ValueChanged<bool> onToggleAutoRotate;
   final VoidCallback onResetCamera;
 
   const VisualizerControls({
@@ -19,6 +23,10 @@ class VisualizerControls extends StatelessWidget {
     required this.onToggleLabels,
     required this.highlightSameElement,
     required this.onToggleHighlight,
+    this.isMeasuring = false,
+    required this.onToggleMeasure,
+    this.isAutoRotating = false,
+    required this.onToggleAutoRotate,
     required this.onResetCamera,
   });
 
@@ -88,48 +96,84 @@ class VisualizerControls extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Tools: Labels Toggle, Element Highlight Toggle, Reset View (Bonus VII.3)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              FilterChip(
-                backgroundColor: AppTheme.bgDark,
-                selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
-                side: const BorderSide(color: AppTheme.borderDark),
-                label: const Text('Labels', style: TextStyle(fontSize: 11)),
-                selected: showLabels,
-                onSelected: onToggleLabels,
-                avatar: Icon(
-                  showLabels ? Icons.label : Icons.label_outline,
-                  size: 14,
-                  color: showLabels ? AppTheme.primaryLavender : AppTheme.textSecondary,
+          // Tools: Labels, Highlight, Measure, Turntable, Reset (Bonus VII.3 & VII.5)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                FilterChip(
+                  backgroundColor: AppTheme.bgDark,
+                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
+                  side: const BorderSide(color: AppTheme.borderDark),
+                  label: const Text('Labels', style: TextStyle(fontSize: 11)),
+                  selected: showLabels,
+                  onSelected: onToggleLabels,
+                  avatar: Icon(
+                    showLabels ? Icons.label : Icons.label_outline,
+                    size: 14,
+                    color: showLabels ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                  ),
                 ),
-              ),
-              FilterChip(
-                backgroundColor: AppTheme.bgDark,
-                selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
-                side: const BorderSide(color: AppTheme.borderDark),
-                label: const Text('Highlight Same', style: TextStyle(fontSize: 11)),
-                selected: highlightSameElement,
-                onSelected: onToggleHighlight,
-                avatar: Icon(
-                  highlightSameElement ? Icons.auto_awesome : Icons.auto_awesome_outlined,
-                  size: 14,
-                  color: highlightSameElement ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                const SizedBox(width: 6),
+                FilterChip(
+                  backgroundColor: AppTheme.bgDark,
+                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
+                  side: const BorderSide(color: AppTheme.borderDark),
+                  label: const Text('Highlight Same', style: TextStyle(fontSize: 11)),
+                  selected: highlightSameElement,
+                  onSelected: onToggleHighlight,
+                  avatar: Icon(
+                    highlightSameElement ? Icons.auto_awesome : Icons.auto_awesome_outlined,
+                    size: 14,
+                    color: highlightSameElement ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                  ),
                 ),
-              ),
-              ActionChip(
-                backgroundColor: AppTheme.bgDark,
-                side: const BorderSide(color: AppTheme.borderDark),
-                label: const Text('Reset', style: TextStyle(fontSize: 11)),
-                onPressed: onResetCamera,
-                avatar: const Icon(
-                  Icons.center_focus_strong,
-                  size: 14,
-                  color: AppTheme.textSecondary,
+                const SizedBox(width: 6),
+                FilterChip(
+                  backgroundColor: AppTheme.bgDark,
+                  selectedColor: AppTheme.atomMint.withValues(alpha: 0.25),
+                  side: BorderSide(
+                    color: isMeasuring ? AppTheme.atomMint : AppTheme.borderDark,
+                  ),
+                  label: const Text('Measure', style: TextStyle(fontSize: 11)),
+                  selected: isMeasuring,
+                  onSelected: onToggleMeasure,
+                  avatar: Icon(
+                    Icons.straighten,
+                    size: 14,
+                    color: isMeasuring ? AppTheme.atomMint : AppTheme.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                FilterChip(
+                  backgroundColor: AppTheme.bgDark,
+                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
+                  side: BorderSide(
+                    color: isAutoRotating ? AppTheme.primaryLavender : AppTheme.borderDark,
+                  ),
+                  label: const Text('Turntable', style: TextStyle(fontSize: 11)),
+                  selected: isAutoRotating,
+                  onSelected: onToggleAutoRotate,
+                  avatar: Icon(
+                    isAutoRotating ? Icons.rotate_right : Icons.screen_rotation,
+                    size: 14,
+                    color: isAutoRotating ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ActionChip(
+                  backgroundColor: AppTheme.bgDark,
+                  side: const BorderSide(color: AppTheme.borderDark),
+                  label: const Text('Reset', style: TextStyle(fontSize: 11)),
+                  onPressed: onResetCamera,
+                  avatar: const Icon(
+                    Icons.center_focus_strong,
+                    size: 14,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

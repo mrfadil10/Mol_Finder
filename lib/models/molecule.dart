@@ -71,8 +71,8 @@ class Molecule {
         maxDistSq = dSq;
       }
     }
-    boundingRadius = math.sqrt(maxDistSq);
-    if (boundingRadius < 1.0) boundingRadius = 1.0;
+    final computedRadius = math.sqrt(maxDistSq);
+    boundingRadius = math.max(1.0, computedRadius);
   }
 
   Map<String, int> get elementCounts {

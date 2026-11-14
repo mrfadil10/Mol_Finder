@@ -24,7 +24,6 @@ class SwiftyProteinApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Swifty Protein',
-        debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.dark,

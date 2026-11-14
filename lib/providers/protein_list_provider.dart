@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../../models/molecule.dart';
 import '../core/services/api_service.dart';
+import '../core/services/preferences_service.dart';
 
 class ProteinListProvider extends ChangeNotifier {
   List<String> _allLigands = [];
   List<String> _filteredLigands = [];
+  Set<String> _favorites = {};
+  bool _showOnlyFavorites = false;
   String _searchQuery = '';
   bool _isLoadingList = true;
   bool _isLoadingMolecule = false;
@@ -14,6 +17,8 @@ class ProteinListProvider extends ChangeNotifier {
 
   List<String> get allLigands => _allLigands;
   List<String> get filteredLigands => _filteredLigands;
+  Set<String> get favorites => _favorites;
+  bool get showOnlyFavorites => _showOnlyFavorites;
   String get searchQuery => _searchQuery;
   bool get isLoadingList => _isLoadingList;
   bool get isLoadingMolecule => _isLoadingMolecule;
@@ -26,6 +31,7 @@ class ProteinListProvider extends ChangeNotifier {
 
   Future<void> _loadLigandsList() async {
     try {
+      _favorites = await PreferencesService.getFavorites();
       final raw = await rootBundle.loadString('assets/ligands.txt');
       final lines = raw.split('\n');
       _allLigands = lines
@@ -44,6 +50,27 @@ class ProteinListProvider extends ChangeNotifier {
     }
   }
 
+  bool isFavorite(String id) => _favorites.contains(id.trim().toUpperCase());
+
+  Future<void> toggleFavorite(String id) async {
+    final clean = id.trim().toUpperCase();
+    final isFav = await PreferencesService.toggleFavorite(clean);
+    if (isFav) {
+      _favorites.add(clean);
+    } else {
+      _favorites.remove(clean);
+    }
+    _filter();
+    notifyListeners();
+  }
+
+  void setShowOnlyFavorites(bool val) {
+    if (_showOnlyFavorites == val) return;
+    _showOnlyFavorites = val;
+    _filter();
+    notifyListeners();
+  }
+
   void setSearchQuery(String query) {
     _searchQuery = query.trim().toUpperCase();
     _filter();
@@ -51,10 +78,14 @@ class ProteinListProvider extends ChangeNotifier {
   }
 
   void _filter() {
+    Iterable<String> source = _allLigands;
+    if (_showOnlyFavorites) {
+      source = source.where((item) => _favorites.contains(item));
+    }
     if (_searchQuery.isEmpty) {
-      _filteredLigands = List.from(_allLigands);
+      _filteredLigands = source.toList();
     } else {
-      _filteredLigands = _allLigands
+      _filteredLigands = source
           .where((item) => item.contains(_searchQuery))
           .toList();
     }

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_theme.dart';
+import '../../core/services/preferences_service.dart';
 import '../../core/services/share_service.dart';
 import '../../models/atom.dart';
+import '../../models/bond.dart';
 import '../../models/molecule.dart';
+import '../comparison/comparison_view.dart';
 import 'render/camera.dart';
 import 'render/projection.dart';
 import 'widgets/atom_info_sheet.dart';
+import 'widgets/bond_info_sheet.dart';
 import 'widgets/molecule_painter.dart';
 import 'widgets/visualizer_controls.dart';
 
@@ -18,15 +22,26 @@ class ProteinView extends StatefulWidget {
   State<ProteinView> createState() => _ProteinViewState();
 }
 
-class _ProteinViewState extends State<ProteinView> {
+class _ProteinViewState extends State<ProteinView>
+    with SingleTickerProviderStateMixin {
   final GlobalKey _boundaryKey = GlobalKey();
   late OrbitCamera _camera;
 
   VisualizationMode _mode = VisualizationMode.ballAndStick;
   Atom? _selectedAtom;
+  Bond? _selectedBond;
   bool _showLabels = false;
   bool _highlightSameElement = true;
   bool _isSharing = false;
+
+  // Bonus VII.3: Measurement Tool
+  bool _isMeasuring = false;
+  Atom? _measureAtom1;
+  Atom? _measureAtom2;
+
+  // Bonus VII.3 & VII.5: Turntable Auto-Rotation
+  late AnimationController _turntableController;
+  bool _isAutoRotating = false;
 
   // Scale & drag gesture tracking
   double _lastScale = 1.0;
@@ -39,14 +54,52 @@ class _ProteinViewState extends State<ProteinView> {
     super.initState();
     _camera = OrbitCamera();
     _camera.reset(widget.molecule.centerOfMass, widget.molecule.boundingRadius);
+
+    _turntableController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..addListener(() {
+        if (_isAutoRotating) {
+          setState(() {
+            _camera.rotate(1.2, 0.0);
+            _updatePainter();
+          });
+        }
+      });
+
+    _loadUserPreferences();
     _updatePainter();
   }
 
+  Future<void> _loadUserPreferences() async {
+    final mode = await PreferencesService.getDefaultMode();
+    final autoRot = await PreferencesService.isAutoRotateEnabled();
+    if (!mounted) return;
+    setState(() {
+      _mode = mode;
+      _isAutoRotating = autoRot;
+      if (autoRot) _turntableController.repeat();
+      _updatePainter();
+    });
+  }
+
+  @override
+  void dispose() {
+    _turntableController.dispose();
+    super.dispose();
+  }
+
   void _updatePainter() {
+    final (Atom, Atom)? measured = (_measureAtom1 != null && _measureAtom2 != null)
+        ? (_measureAtom1!, _measureAtom2!)
+        : null;
+
     _painter = MoleculePainter(
       molecule: widget.molecule,
       camera: _camera,
       selectedAtom: _selectedAtom,
+      selectedBond: _selectedBond,
+      measuredAtoms: measured,
       mode: _mode,
       showLabels: _showLabels,
       highlightSameElement: _highlightSameElement,
@@ -84,16 +137,38 @@ class _ProteinViewState extends State<ProteinView> {
     final tappedAtom = _painter.hitTestAtom(localPos);
 
     setState(() {
-      if (tappedAtom != null) {
-        // Tapped on an atom: toggle or select
-        if (_selectedAtom?.id == tappedAtom.id) {
-          _selectedAtom = null;
-        } else {
-          _selectedAtom = tappedAtom;
+      if (_isMeasuring) {
+        if (tappedAtom != null) {
+          if (_measureAtom1 == null) {
+            _measureAtom1 = tappedAtom;
+            _selectedAtom = tappedAtom;
+          } else if (_measureAtom1!.id == tappedAtom.id) {
+            _measureAtom1 = null;
+            _measureAtom2 = null;
+          } else {
+            _measureAtom2 = tappedAtom;
+          }
         }
       } else {
-        // Tapped outside: dismiss tooltip/overlay
-        _selectedAtom = null;
+        if (tappedAtom != null) {
+          // Tapped an atom
+          if (_selectedAtom?.id == tappedAtom.id) {
+            _selectedAtom = null;
+          } else {
+            _selectedAtom = tappedAtom;
+            _selectedBond = null;
+          }
+        } else {
+          // Try hit-testing a bond (Bonus VII.3)
+          final tappedBond = _painter.hitTestBond(localPos);
+          if (tappedBond != null) {
+            _selectedBond = tappedBond;
+            _selectedAtom = null;
+          } else {
+            _selectedAtom = null;
+            _selectedBond = null;
+          }
+        }
       }
       _updatePainter();
     });
@@ -110,7 +185,7 @@ class _ProteinViewState extends State<ProteinView> {
     }
   }
 
-  Future<void> _shareScreenshot() async {
+  Future<void> _shareScreenshot({bool isJpeg = false}) async {
     if (_isSharing) return;
     setState(() => _isSharing = true);
 
@@ -121,6 +196,7 @@ class _ProteinViewState extends State<ProteinView> {
       final success = await ShareService.captureAndShare(
         _boundaryKey,
         molecule: widget.molecule,
+        isJpeg: isJpeg,
         sharePositionOrigin: origin,
       );
 
@@ -133,6 +209,58 @@ class _ProteinViewState extends State<ProteinView> {
     } finally {
       if (mounted) setState(() => _isSharing = false);
     }
+  }
+
+  void _showShareFormatModal() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.modalBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'EXPORT & SHARE FORMAT',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.primaryLavender,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.image, color: AppTheme.atomMint),
+                title: const Text('Share as PNG Image (Lossless HD)'),
+                subtitle: const Text('Crisp transparent-compatible graphics', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareScreenshot(isJpeg: false);
+                },
+              ),
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo, color: AppTheme.primaryLavender),
+                title: const Text('Share as JPEG Image (Photo Standard)'),
+                subtitle: const Text('Compact photographic compression', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareScreenshot(isJpeg: true);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showLigandDetailsDialog() {
@@ -250,6 +378,18 @@ class _ProteinViewState extends State<ProteinView> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.compare_arrows),
+            tooltip: 'Compare Molecule',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ComparisonView(moleculeA: widget.molecule),
+                ),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.info_outline),
             tooltip: 'Ligand Details',
             onPressed: _showLigandDetailsDialog,
@@ -263,7 +403,7 @@ class _ProteinViewState extends State<ProteinView> {
                   )
                 : const Icon(Icons.share),
             tooltip: 'Share 3D View',
-            onPressed: _isSharing ? null : _shareScreenshot,
+            onPressed: _isSharing ? null : _showShareFormatModal,
           ),
         ],
       ),
@@ -287,7 +427,7 @@ class _ProteinViewState extends State<ProteinView> {
           ),
 
           // Atom Information Tooltip/Overlay (Mandatory VI.4)
-          if (_selectedAtom != null)
+          if (_selectedAtom != null && !_isMeasuring)
             Positioned(
               top: 10,
               left: 10,
@@ -303,7 +443,71 @@ class _ProteinViewState extends State<ProteinView> {
               ),
             ),
 
-          // Bonus VII.1 & VII.3: Visualizer Controls (Model switch, Labels, Highlight, Reset)
+          // Bond Information Tooltip/Overlay (Bonus VII.3)
+          if (_selectedBond != null && !_isMeasuring)
+            Positioned(
+              top: 10,
+              left: 10,
+              right: 10,
+              child: BondInfoCard(
+                bond: _selectedBond!,
+                onDismiss: () {
+                  setState(() {
+                    _selectedBond = null;
+                    _updatePainter();
+                  });
+                },
+              ),
+            ),
+
+          // Measurement Tool Active Banner (Bonus VII.3)
+          if (_isMeasuring)
+            Positioned(
+              top: 10,
+              left: 20,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceDark.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.atomMint),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.straighten, color: AppTheme.atomMint, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _measureAtom1 == null
+                            ? 'Tap first atom to measure'
+                            : _measureAtom2 == null
+                                ? 'Tap second atom to measure distance'
+                                : 'Distance: ${_measureAtom1!.position.distanceTo(_measureAtom2!.position).toStringAsFixed(3)} Å',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          _isMeasuring = false;
+                          _measureAtom1 = null;
+                          _measureAtom2 = null;
+                          _updatePainter();
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Bonus VII.1 & VII.3: Visualizer Controls
           Positioned(
             bottom: 0,
             left: 0,
@@ -330,6 +534,28 @@ class _ProteinViewState extends State<ProteinView> {
                   _updatePainter();
                 });
               },
+              isMeasuring: _isMeasuring,
+              onToggleMeasure: (val) {
+                setState(() {
+                  _isMeasuring = val;
+                  if (!val) {
+                    _measureAtom1 = null;
+                    _measureAtom2 = null;
+                  }
+                  _updatePainter();
+                });
+              },
+              isAutoRotating: _isAutoRotating,
+              onToggleAutoRotate: (val) {
+                setState(() {
+                  _isAutoRotating = val;
+                  if (val) {
+                    _turntableController.repeat();
+                  } else {
+                    _turntableController.stop();
+                  }
+                });
+              },
               onResetCamera: () {
                 setState(() {
                   _camera.reset(
@@ -337,6 +563,9 @@ class _ProteinViewState extends State<ProteinView> {
                     widget.molecule.boundingRadius,
                   );
                   _selectedAtom = null;
+                  _selectedBond = null;
+                  _measureAtom1 = null;
+                  _measureAtom2 = null;
                   _updatePainter();
                 });
               },

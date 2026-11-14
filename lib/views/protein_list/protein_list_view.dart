@@ -4,6 +4,7 @@ import '../../core/constants/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/protein_list_provider.dart';
 import '../protein_view/protein_view.dart';
+import '../settings/settings_view.dart';
 import 'widgets/protein_tile.dart';
 
 class ProteinListView extends StatefulWidget {
@@ -86,6 +87,16 @@ class _ProteinListViewState extends State<ProteinListView> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsView()),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.lock_outline),
             tooltip: 'Lock Session',
             onPressed: () {
@@ -98,7 +109,7 @@ class _ProteinListViewState extends State<ProteinListView> {
         children: [
           // Real-time Search Bar (Mandatory VI.3)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
@@ -120,20 +131,44 @@ class _ProteinListViewState extends State<ProteinListView> {
             ),
           ),
 
-          // Count info header
+          // Filter chips: All vs Favorites (Bonus VII.5)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Ligands: ${displayList.length} of ${listProvider.allLigands.length}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppTheme.textSecondary : Colors.grey.shade600,
+                FilterChip(
+                  label: Text('All (${listProvider.allLigands.length})'),
+                  selected: !listProvider.showOnlyFavorites,
+                  onSelected: (_) => listProvider.setShowOnlyFavorites(false),
+                  backgroundColor: AppTheme.surfaceDark,
+                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
+                  side: BorderSide(
+                    color: !listProvider.showOnlyFavorites
+                        ? AppTheme.primaryLavender
+                        : AppTheme.borderDark,
                   ),
                 ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  avatar: Icon(
+                    Icons.star_rounded,
+                    size: 16,
+                    color: listProvider.showOnlyFavorites
+                        ? const Color(0xFFFFD123)
+                        : AppTheme.textSecondary,
+                  ),
+                  label: Text('Favorites (${listProvider.favorites.length})'),
+                  selected: listProvider.showOnlyFavorites,
+                  onSelected: (_) => listProvider.setShowOnlyFavorites(true),
+                  backgroundColor: AppTheme.surfaceDark,
+                  selectedColor: const Color(0xFFFFD123).withValues(alpha: 0.2),
+                  side: BorderSide(
+                    color: listProvider.showOnlyFavorites
+                        ? const Color(0xFFFFD123)
+                        : AppTheme.borderDark,
+                  ),
+                ),
+                const Spacer(),
                 if (listProvider.isLoadingMolecule)
                   Row(
                     children: [
@@ -147,7 +182,7 @@ class _ProteinListViewState extends State<ProteinListView> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Fetching ${listProvider.loadingLigandId}...',
+                        listProvider.loadingLigandId ?? '',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.primaryLavender,
@@ -168,15 +203,20 @@ class _ProteinListViewState extends State<ProteinListView> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.search_off,
+                            Icon(
+                              listProvider.showOnlyFavorites
+                                  ? Icons.star_border_rounded
+                                  : Icons.search_off,
                               size: 48,
                               color: Colors.grey,
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'No ligands matching "${_searchController.text}".',
-                              style: const TextStyle(fontSize: 15, color: Colors.grey),
+                              listProvider.showOnlyFavorites
+                                  ? 'No favorite ligands yet.\nTap the star icon on any ligand to bookmark it!'
+                                  : 'No ligands matching "${_searchController.text}".',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 14, color: Colors.grey),
                             ),
                           ],
                         ),
@@ -193,6 +233,9 @@ class _ProteinListViewState extends State<ProteinListView> {
                           return ProteinTile(
                             ligandId: ligandId,
                             isLoading: isItemLoading,
+                            isFavorite: listProvider.isFavorite(ligandId),
+                            onToggleFavorite: () =>
+                                listProvider.toggleFavorite(ligandId),
                             onTap: () => _handleSelectLigand(
                               listProvider,
                               ligandId,

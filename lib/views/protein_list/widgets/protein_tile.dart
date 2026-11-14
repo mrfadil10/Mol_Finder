@@ -4,12 +4,16 @@ import '../../../core/constants/app_theme.dart';
 class ProteinTile extends StatelessWidget {
   final String ligandId;
   final bool isLoading;
+  final bool isFavorite;
+  final VoidCallback? onToggleFavorite;
   final VoidCallback onTap;
 
   const ProteinTile({
     super.key,
     required this.ligandId,
     required this.isLoading,
+    this.isFavorite = false,
+    this.onToggleFavorite,
     required this.onTap,
   });
 
@@ -55,13 +59,28 @@ class ProteinTile extends StatelessWidget {
             color: isDark ? AppTheme.textSecondary : Colors.grey.shade600,
           ),
         ),
-        trailing: isLoading
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (onToggleFavorite != null)
+              IconButton(
+                icon: Icon(
+                  isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                  color: isFavorite ? const Color(0xFFFFD123) : AppTheme.textSecondary,
+                  size: 24,
+                ),
+                tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                onPressed: onToggleFavorite,
+              ),
+            isLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  )
+                : const Icon(Icons.arrow_forward_ios, size: 15, color: Colors.grey),
+          ],
+        ),
         onTap: isLoading ? null : onTap,
       ),
     );
