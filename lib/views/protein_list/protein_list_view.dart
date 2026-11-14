@@ -8,7 +8,9 @@ import '../settings/settings_view.dart';
 import 'widgets/protein_tile.dart';
 
 class ProteinListView extends StatefulWidget {
-  const ProteinListView({super.key});
+  final String? username;
+
+  const ProteinListView({super.key, this.username});
 
   @override
   State<ProteinListView> createState() => _ProteinListViewState();
@@ -16,6 +18,23 @@ class ProteinListView extends StatefulWidget {
 
 class _ProteinListViewState extends State<ProteinListView> {
   final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ProteinListProvider>().loadFavoritesForUser(widget.username);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ProteinListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.username != widget.username) {
+      context.read<ProteinListProvider>().loadFavoritesForUser(widget.username);
+    }
+  }
 
   @override
   void dispose() {

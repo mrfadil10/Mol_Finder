@@ -14,6 +14,7 @@ class ProteinListProvider extends ChangeNotifier {
   bool _isLoadingMolecule = false;
   String? _loadingLigandId;
   String? _errorMessage;
+  String? _activeUsername;
 
   List<String> get allLigands => _allLigands;
   List<String> get filteredLigands => _filteredLigands;
@@ -24,6 +25,7 @@ class ProteinListProvider extends ChangeNotifier {
   bool get isLoadingMolecule => _isLoadingMolecule;
   String? get loadingLigandId => _loadingLigandId;
   String? get errorMessage => _errorMessage;
+  String? get activeUsername => _activeUsername;
 
   ProteinListProvider() {
     _loadLigandsList();
@@ -31,7 +33,7 @@ class ProteinListProvider extends ChangeNotifier {
 
   Future<void> _loadLigandsList() async {
     try {
-      _favorites = await PreferencesService.getFavorites();
+      _favorites = await PreferencesService.getFavorites(username: _activeUsername);
       final raw = await rootBundle.loadString('assets/ligands.txt');
       final lines = raw.split('\n');
       _allLigands = lines
@@ -50,11 +52,27 @@ class ProteinListProvider extends ChangeNotifier {
     }
   }
 
+  /// Sets the active user and reloads their specific favorites list
+  Future<void> loadFavoritesForUser(String? username) async {
+    final clean = username?.trim().toLowerCase();
+    _activeUsername = clean;
+    _favorites = await PreferencesService.getFavorites(username: _activeUsername);
+    _filter();
+    notifyListeners();
+  }
+
+  void clearUser() {
+    _activeUsername = null;
+    _favorites = {};
+    _filter();
+    notifyListeners();
+  }
+
   bool isFavorite(String id) => _favorites.contains(id.trim().toUpperCase());
 
   Future<void> toggleFavorite(String id) async {
     final clean = id.trim().toUpperCase();
-    final isFav = await PreferencesService.toggleFavorite(clean);
+    final isFav = await PreferencesService.toggleFavorite(clean, username: _activeUsername);
     if (isFav) {
       _favorites.add(clean);
     } else {

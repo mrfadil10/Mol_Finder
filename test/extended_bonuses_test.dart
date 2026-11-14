@@ -43,13 +43,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Settings & Preferences'), findsOneWidget);
+    expect(find.text('Face ID / Touch ID'), findsOneWidget);
     expect(find.text('Default Molecular Model'), findsOneWidget);
     expect(find.text('Turntable Auto-Rotation'), findsOneWidget);
     expect(find.text('Offline Molecule Cache'), findsOneWidget);
     expect(find.text('Replay App Onboarding'), findsOneWidget);
 
     // Toggle auto-rotate switch
-    final switchFinder = find.byType(Switch);
+    final switchFinder = find.byKey(const Key('auto_rotate_switch'));
     expect(switchFinder, findsOneWidget);
     await tester.tap(switchFinder);
     await tester.pump();

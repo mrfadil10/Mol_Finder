@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'core/constants/app_theme.dart';
 import 'providers/auth_provider.dart';
@@ -7,8 +10,26 @@ import 'views/auth/login_view.dart';
 import 'views/protein_list/protein_list_view.dart';
 import 'views/splash/splash_view.dart';
 
-void main() {
+Future<void> _clearKeychainOnFreshInstall() async {
+  try {
+    final docsDir = await getApplicationDocumentsDirectory();
+    final markerFile = File('${docsDir.path}/.install_marker');
+
+    // On iOS, deleting the app removes the sandbox documents directory,
+    // but the Keychain persists. If markerFile does not exist, this is a fresh install.
+    if (!await markerFile.exists()) {
+      const storage = FlutterSecureStorage();
+      await storage.deleteAll();
+      await markerFile.writeAsString('installed');
+    }
+  } catch (e) {
+    debugPrint('Fresh install check error: $e');
+  }
+}
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _clearKeychainOnFreshInstall();
   runApp(const SwiftyProteinApp());
 }
 
@@ -62,7 +83,10 @@ class _AppRootNavigatorState extends State<AppRootNavigator> {
       // Login View must ALWAYS be displayed when app is launched or resumed from background.
       currentScreen = const LoginView(key: ValueKey('login_view'));
     } else {
-      currentScreen = const ProteinListView(key: ValueKey('protein_list_view'));
+      currentScreen = ProteinListView(
+        key: ValueKey('protein_list_view_${authProvider.currentUser ?? "unknown"}'),
+        username: authProvider.currentUser,
+      );
     }
 
     return AnimatedSwitcher(

@@ -23,6 +23,7 @@ class AuthService {
 
   static const String _usersPrefix = 'user_';
   static const String _saltPrefix = 'salt_';
+  static const String _biometricsPrefix = 'biometrics_user_';
   static const String _lastUserKey = 'last_authenticated_user';
 
   /// Hashes a password with salt using 5,000 rounds of HMAC-SHA256
@@ -224,6 +225,42 @@ class AuthService {
   /// Gets the last authenticated username if any
   static Future<String?> getLastUsername() async {
     return await _storage.read(key: _lastUserKey);
+  }
+
+  /// Updates the last authenticated username
+  static Future<void> setLastUsername(String username) async {
+    final clean = username.trim().toLowerCase();
+    if (clean.isEmpty) return;
+    await _storage.write(key: _lastUserKey, value: clean);
+  }
+
+  /// Checks if a specific username is registered
+  static Future<bool> isUserRegistered(String username) async {
+    final clean = username.trim().toLowerCase();
+    if (clean.isEmpty) return false;
+    final existing = await _storage.read(key: '$_usersPrefix$clean');
+    return existing != null;
+  }
+
+  /// Checks if biometrics (Face ID / Touch ID) is activated for a specific user in Settings
+  static Future<bool> isBiometricsEnabledForUser(String? username) async {
+    final clean = username?.trim().toLowerCase();
+    if (clean == null || clean.isEmpty) return false;
+    final val = await _storage.read(key: '$_biometricsPrefix$clean');
+    return val == 'true';
+  }
+
+  /// Activates or deactivates biometrics (Face ID / Touch ID) for a specific user
+  static Future<void> setBiometricsEnabledForUser(
+    String username,
+    bool enabled,
+  ) async {
+    final clean = username.trim().toLowerCase();
+    if (clean.isEmpty) return;
+    await _storage.write(
+      key: '$_biometricsPrefix$clean',
+      value: enabled.toString(),
+    );
   }
 
   /// Checks if at least one user account exists

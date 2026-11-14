@@ -47,6 +47,8 @@ class _LoginViewState extends State<LoginView> {
     required String title,
     required String message,
     bool isBiometricError = false,
+    String? primaryLabel,
+    VoidCallback? onPrimaryTap,
   }) {
     showDialog(
       context: context,
@@ -55,10 +57,13 @@ class _LoginViewState extends State<LoginView> {
         eyebrow: 'AUTHENTICATION',
         title: title,
         message: message,
-        primaryButtonLabel: isBiometricError ? 'Try Face ID again' : 'Try again',
+        primaryButtonLabel:
+            primaryLabel ?? (isBiometricError ? 'Try Face ID again' : 'Try again'),
         onPrimaryPressed: () {
           Navigator.pop(ctx);
-          if (isBiometricError) {
+          if (onPrimaryTap != null) {
+            onPrimaryTap();
+          } else if (isBiometricError) {
             _handleBiometrics();
           }
         },
@@ -125,7 +130,30 @@ class _LoginViewState extends State<LoginView> {
     setState(() => _isLoading = true);
     try {
       final auth = context.read<AuthProvider>();
-      final result = await auth.authenticateWithBiometrics();
+      final enteredUsername = _usernameController.text.trim().toLowerCase();
+      final targetUsername = enteredUsername.isNotEmpty
+          ? enteredUsername
+          : (auth.currentUser?.trim().toLowerCase() ?? '');
+
+      final isEnabledForUser =
+          await auth.isBiometricsEnabledForUser(targetUsername);
+      if (!mounted) return;
+
+      if (targetUsername.isEmpty || !isEnabledForUser) {
+        _showAuthErrorModal(
+          title: 'Activate Face ID in Settings',
+          message: targetUsername.isEmpty
+              ? 'Please sign in with your username and password first, then activate Face ID / Touch ID in Settings.'
+              : 'Face ID / Touch ID is not activated for "$targetUsername". Please sign in with your password and activate it in Settings.',
+          primaryLabel: 'Use password',
+          onPrimaryTap: () => _passwordFocusNode.requestFocus(),
+        );
+        return;
+      }
+
+      final result = await auth.authenticateWithBiometrics(
+        username: targetUsername,
+      );
       if (!mounted) return;
 
       if (!result.success) {
