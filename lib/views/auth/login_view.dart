@@ -125,7 +125,9 @@ class _LoginViewState extends State<LoginView> {
     setState(() => _isLoading = true);
     try {
       final auth = context.read<AuthProvider>();
-      final result = await auth.authenticateWithBiometrics();
+      final result = await auth.authenticateWithBiometrics(
+        targetUsername: _usernameController.text,
+      );
       if (!mounted) return;
 
       if (!result.success) {

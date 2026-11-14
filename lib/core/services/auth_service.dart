@@ -140,9 +140,26 @@ class AuthService {
   }
 
   /// Authenticates using biometrics (Face ID / Touch ID / Fingerprint).
-  /// Calls `_localAuth.authenticate` directly so the OS always triggers the
-  /// native Face ID / Biometric permission dialog when tapped.
-  static Future<AuthResult> authenticateWithBiometrics() async {
+  /// If [targetUsername] is provided, validates that the account exists and sets it
+  /// as the active authenticated user upon success.
+  static Future<AuthResult> authenticateWithBiometrics({String? targetUsername}) async {
+    final hasUsers = await hasRegisteredUsers();
+    if (!hasUsers) {
+      return const AuthResult.failure(
+        'No registered account found. Please create an account first.',
+      );
+    }
+
+    if (targetUsername != null && targetUsername.trim().isNotEmpty) {
+      final clean = targetUsername.trim().toLowerCase();
+      final exists = await _storage.read(key: '$_usersPrefix$clean');
+      if (exists == null) {
+        return AuthResult.failure(
+          "User '$clean' does not exist. Please check the username or create an account.",
+        );
+      }
+    }
+
     try {
       final authenticated = await _localAuth.authenticate(
         localizedReason:
@@ -152,6 +169,10 @@ class AuthService {
       );
 
       if (authenticated) {
+        if (targetUsername != null && targetUsername.trim().isNotEmpty) {
+          final clean = targetUsername.trim().toLowerCase();
+          await _storage.write(key: _lastUserKey, value: clean);
+        }
         return const AuthResult.success();
       } else {
         return const AuthResult.failure(
