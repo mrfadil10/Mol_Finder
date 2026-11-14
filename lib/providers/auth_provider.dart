@@ -82,17 +82,14 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     return result;
   }
 
-  Future<AuthResult> authenticateWithBiometrics({String? targetUsername}) async {
+  Future<AuthResult> authenticateWithBiometrics() async {
     _errorMessage = null;
     _isAuthenticatingBiometrics = true;
     try {
-      final result = await AuthService.authenticateWithBiometrics(
-        targetUsername: targetUsername,
-      );
+      final result = await AuthService.authenticateWithBiometrics();
       _isBiometricsAvailable = await AuthService.isBiometricsAvailable();
       if (result.success) {
         _isAuthenticated = true;
-        _currentUser = await AuthService.getLastUsername();
         notifyListeners();
       } else {
         _errorMessage = result.errorMessage;
