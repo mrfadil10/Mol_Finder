@@ -154,14 +154,14 @@ class MoleculePainter extends CustomPainter {
       } else if (item is ProjectedAtomItem) {
         _drawAtomSphere(canvas, item);
 
-        // Draw element label if enabled or selected (Bonus VII.3)
+        // Draw element label if enabled or selected
         if (showLabels || item.isSelected) {
           _drawAtomLabel(canvas, item, textPainter);
         }
       }
     }
 
-    // 5. Draw distance measurement overlay if active (Bonus VII.3)
+    // 5. Draw distance measurement overlay if active
     if (measuredAtoms != null) {
       final p1 = atomProjectedMap[measuredAtoms!.$1];
       final p2 = atomProjectedMap[measuredAtoms!.$2];

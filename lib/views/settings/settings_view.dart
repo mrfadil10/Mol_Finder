@@ -19,7 +19,6 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsViewState extends State<SettingsView> {
   VisualizationMode _defaultMode = VisualizationMode.ballAndStick;
-  bool _autoRotate = false;
   bool _biometricsEnabled = false;
   String? _currentUsername;
   int _cachedFilesCount = 0;
@@ -42,7 +41,6 @@ class _SettingsViewState extends State<SettingsView> {
       final biometricsEnabled =
           await AuthService.isBiometricsEnabledForUser(username);
       final mode = await PreferencesService.getDefaultMode();
-      final autoRot = await PreferencesService.isAutoRotateEnabled();
       final cacheCount = await _getCacheFileCount();
 
       if (!mounted) return;
@@ -50,7 +48,6 @@ class _SettingsViewState extends State<SettingsView> {
         _currentUsername = username;
         _biometricsEnabled = biometricsEnabled;
         _defaultMode = mode;
-        _autoRotate = autoRot;
         _cachedFilesCount = cacheCount;
         _isLoading = false;
       });
@@ -234,38 +231,13 @@ class _SettingsViewState extends State<SettingsView> {
                             }
                           },
                         ),
-                        const Divider(height: 28),
-                        SwitchListTile(
-                          key: const Key('auto_rotate_switch'),
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Turntable Auto-Rotation',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: const Text(
-                            'Slowly rotate molecules automatically in the 3D viewer.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                          value: _autoRotate,
-                          activeThumbColor: AppTheme.primaryLavender,
-                          onChanged: (val) async {
-                            setState(() => _autoRotate = val);
-                            await PreferencesService.setAutoRotateEnabled(val);
-                          },
-                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // Section: Cache & Storage (Bonus VII.4)
+                // Section: Cache & Storage
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text(
@@ -302,7 +274,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 16),
 
-                // Section: Tutorial & Help (Bonus VII.2)
+                // Section: Tutorial & Help
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text(
@@ -348,7 +320,7 @@ class _SettingsViewState extends State<SettingsView> {
                       const SwiftyProteinLogoMark(size: 32),
                       const SizedBox(height: 8),
                       const Text(
-                        'Swifty Protein v1.0.0',
+                        'Swifty Protein v1.3.37',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: AppTheme.textPrimary,
