@@ -103,37 +103,41 @@ class VisualizerControls extends StatelessWidget {
               children: [
                 FilterChip(
                   backgroundColor: AppTheme.bgDark,
-                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
-                  side: const BorderSide(color: AppTheme.borderDark),
+                  selectedColor: AppTheme.toxicGreen.withValues(alpha: 0.25),
+                  side: BorderSide(
+                    color: showLabels ? AppTheme.toxicGreen : AppTheme.borderDark,
+                  ),
                   label: const Text('Labels', style: TextStyle(fontSize: 11)),
                   selected: showLabels,
                   onSelected: onToggleLabels,
                   avatar: Icon(
                     showLabels ? Icons.label : Icons.label_outline,
                     size: 14,
-                    color: showLabels ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                    color: showLabels ? AppTheme.toxicGreen : AppTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 6),
                 FilterChip(
                   backgroundColor: AppTheme.bgDark,
-                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
-                  side: const BorderSide(color: AppTheme.borderDark),
+                  selectedColor: AppTheme.primaryYellow.withValues(alpha: 0.25),
+                  side: BorderSide(
+                    color: highlightSameElement ? AppTheme.primaryYellow : AppTheme.borderDark,
+                  ),
                   label: const Text('Highlight Same', style: TextStyle(fontSize: 11)),
                   selected: highlightSameElement,
                   onSelected: onToggleHighlight,
                   avatar: Icon(
                     highlightSameElement ? Icons.auto_awesome : Icons.auto_awesome_outlined,
                     size: 14,
-                    color: highlightSameElement ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                    color: highlightSameElement ? AppTheme.primaryYellow : AppTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 6),
                 FilterChip(
                   backgroundColor: AppTheme.bgDark,
-                  selectedColor: AppTheme.atomMint.withValues(alpha: 0.25),
+                  selectedColor: AppTheme.toxicGreen.withValues(alpha: 0.25),
                   side: BorderSide(
-                    color: isMeasuring ? AppTheme.atomMint : AppTheme.borderDark,
+                    color: isMeasuring ? AppTheme.toxicGreen : AppTheme.borderDark,
                   ),
                   label: const Text('Measure', style: TextStyle(fontSize: 11)),
                   selected: isMeasuring,
@@ -141,15 +145,15 @@ class VisualizerControls extends StatelessWidget {
                   avatar: Icon(
                     Icons.straighten,
                     size: 14,
-                    color: isMeasuring ? AppTheme.atomMint : AppTheme.textSecondary,
+                    color: isMeasuring ? AppTheme.toxicGreen : AppTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 6),
                 FilterChip(
                   backgroundColor: AppTheme.bgDark,
-                  selectedColor: AppTheme.primaryLavender.withValues(alpha: 0.25),
+                  selectedColor: AppTheme.primaryYellow.withValues(alpha: 0.25),
                   side: BorderSide(
-                    color: isAutoRotating ? AppTheme.primaryLavender : AppTheme.borderDark,
+                    color: isAutoRotating ? AppTheme.primaryYellow : AppTheme.borderDark,
                   ),
                   label: const Text('Turntable', style: TextStyle(fontSize: 11)),
                   selected: isAutoRotating,
@@ -157,7 +161,7 @@ class VisualizerControls extends StatelessWidget {
                   avatar: Icon(
                     isAutoRotating ? Icons.rotate_right : Icons.screen_rotation,
                     size: 14,
-                    color: isAutoRotating ? AppTheme.primaryLavender : AppTheme.textSecondary,
+                    color: isAutoRotating ? AppTheme.primaryYellow : AppTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -169,7 +173,7 @@ class VisualizerControls extends StatelessWidget {
                   avatar: const Icon(
                     Icons.center_focus_strong,
                     size: 14,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.toxicGreen,
                   ),
                 ),
               ],

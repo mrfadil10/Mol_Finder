@@ -269,7 +269,7 @@ class _LoginViewState extends State<LoginView> {
                                       ? 'START EXPLORING'
                                       : 'YOUR PRIVATE LAB',
                                   style: const TextStyle(
-                                    color: AppTheme.primaryLavender,
+                                    color: AppTheme.toxicGreen,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.6,
@@ -592,9 +592,9 @@ class _LoginViewState extends State<LoginView> {
                                           : _handleBiometrics,
                                       style: OutlinedButton.styleFrom(
                                         backgroundColor: AppTheme.surfaceDark,
-                                        side: const BorderSide(
-                                          color: AppTheme.borderDark,
-                                          width: 1,
+                                        side: BorderSide(
+                                          color: AppTheme.toxicGreen.withValues(alpha: 0.6),
+                                          width: 1.2,
                                         ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
@@ -608,7 +608,7 @@ class _LoginViewState extends State<LoginView> {
                                           Icon(
                                             Icons.face_unlock_outlined,
                                             size: 17,
-                                            color: AppTheme.primaryLavender,
+                                            color: AppTheme.toxicGreen,
                                           ),
                                           Padding(
                                             padding: EdgeInsets.symmetric(
@@ -617,7 +617,7 @@ class _LoginViewState extends State<LoginView> {
                                             child: Text(
                                               '/',
                                               style: TextStyle(
-                                                color: AppTheme.primaryLavender,
+                                                color: AppTheme.toxicGreen,
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w500,
                                               ),
@@ -626,7 +626,7 @@ class _LoginViewState extends State<LoginView> {
                                           Icon(
                                             Icons.fingerprint,
                                             size: 17,
-                                            color: AppTheme.primaryLavender,
+                                            color: AppTheme.toxicGreen,
                                           ),
                                           SizedBox(width: 12),
                                           Flexible(
@@ -664,7 +664,7 @@ class _LoginViewState extends State<LoginView> {
                                             : 'New to Swifty Protein?  Create account',
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
-                                          color: AppTheme.primaryLavender,
+                                          color: AppTheme.toxicGreen,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
                                           height: 1.45,

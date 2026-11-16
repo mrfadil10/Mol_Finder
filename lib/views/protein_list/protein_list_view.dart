@@ -173,17 +173,17 @@ class _ProteinListViewState extends State<ProteinListView> {
                     Icons.star_rounded,
                     size: 16,
                     color: listProvider.showOnlyFavorites
-                        ? const Color(0xFFFFD123)
+                        ? AppTheme.primaryYellow
                         : AppTheme.textSecondary,
                   ),
                   label: Text('Favorites (${listProvider.favorites.length})'),
                   selected: listProvider.showOnlyFavorites,
                   onSelected: (_) => listProvider.setShowOnlyFavorites(true),
                   backgroundColor: AppTheme.surfaceDark,
-                  selectedColor: const Color(0xFFFFD123).withValues(alpha: 0.2),
+                  selectedColor: AppTheme.toxicGreen.withValues(alpha: 0.22),
                   side: BorderSide(
                     color: listProvider.showOnlyFavorites
-                        ? const Color(0xFFFFD123)
+                        ? AppTheme.toxicGreen
                         : AppTheme.borderDark,
                   ),
                 ),
@@ -196,7 +196,7 @@ class _ProteinListViewState extends State<ProteinListView> {
                         height: 12,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppTheme.primaryLavender,
+                          color: AppTheme.toxicGreen,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -204,7 +204,7 @@ class _ProteinListViewState extends State<ProteinListView> {
                         listProvider.loadingLigandId ?? '',
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppTheme.primaryLavender,
+                          color: AppTheme.toxicGreen,
                         ),
                       ),
                     ],

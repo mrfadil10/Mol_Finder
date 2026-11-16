@@ -22,21 +22,21 @@ class _OnboardingViewState extends State<OnboardingView> {
       subtitle:
           'Explore over 1,200 biological ligands from the RCSB Protein Data Bank with instant search and local offline caching.',
       icon: Icons.science,
-      accentColor: AppTheme.primaryLavender,
+      accentColor: AppTheme.toxicGreen,
     ),
     (
       title: 'Interactive 3D Engine',
       subtitle:
           'Drag to orbit around the center of mass, pinch to zoom, and tap any atom to inspect element symbol, Cartesian coordinates, and charge.',
       icon: Icons.view_in_ar,
-      accentColor: AppTheme.atomMint,
+      accentColor: AppTheme.primaryYellow,
     ),
     (
       title: 'Multiple Models & Sharing',
       subtitle:
           'Switch in real-time between Ball & Stick, Space-Fill, Stick, and Wireframe representations. Export and share HD captures to native apps.',
       icon: Icons.share,
-      accentColor: AppTheme.primaryLavender,
+      accentColor: AppTheme.toxicGreen,
     ),
   ];
 

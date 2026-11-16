@@ -77,7 +77,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primaryLavender, width: 1.5),
+          borderSide: const BorderSide(color: toxicGreen, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -152,13 +152,13 @@ class _SwiftyProteinMarkPainter extends CustomPainter {
     canvas.drawPath(bondPath, bondPaint);
 
     final atomRadius = w * 0.1094;
-    final lavenderAtomPaint = Paint()..color = AppTheme.primaryLavender;
-    final mintAtomPaint = Paint()..color = AppTheme.atomMint;
+    final yellowAtomPaint = Paint()..color = AppTheme.primaryYellow;
+    final greenAtomPaint = Paint()..color = AppTheme.toxicGreen;
 
-    canvas.drawCircle(upperRight, atomRadius, mintAtomPaint);
-    canvas.drawCircle(upperLeft, atomRadius, lavenderAtomPaint);
-    canvas.drawCircle(lowerRight, atomRadius, lavenderAtomPaint);
-    canvas.drawCircle(lowerLeft, atomRadius, lavenderAtomPaint);
+    canvas.drawCircle(upperRight, atomRadius, greenAtomPaint);
+    canvas.drawCircle(upperLeft, atomRadius, yellowAtomPaint);
+    canvas.drawCircle(lowerRight, atomRadius, greenAtomPaint);
+    canvas.drawCircle(lowerLeft, atomRadius, yellowAtomPaint);
   }
 
   @override
@@ -285,7 +285,7 @@ class SwiftyErrorDialog extends StatelessWidget {
                 height: 40,
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.secondaryLavender,
+                    foregroundColor: AppTheme.toxicGreen,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -296,7 +296,7 @@ class SwiftyErrorDialog extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.secondaryLavender,
+                      color: AppTheme.toxicGreen,
                     ),
                   ),
                 ),

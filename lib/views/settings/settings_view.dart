@@ -100,7 +100,7 @@ class _SettingsViewState extends State<SettingsView> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryLavender,
+                      color: AppTheme.toxicGreen,
                       letterSpacing: 0.8,
                     ),
                   ),
@@ -116,7 +116,7 @@ class _SettingsViewState extends State<SettingsView> {
                       contentPadding: EdgeInsets.zero,
                       secondary: const Icon(
                         Icons.face_unlock_outlined,
-                        color: AppTheme.primaryLavender,
+                        color: AppTheme.toxicGreen,
                       ),
                       title: const Text(
                         'Face ID / Touch ID',
@@ -135,7 +135,7 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                       ),
                       value: _biometricsEnabled,
-                      activeThumbColor: AppTheme.primaryLavender,
+                      activeThumbColor: AppTheme.toxicGreen,
                       onChanged: (val) async {
                         final user = _currentUsername ?? 'guest';
                         setState(() => _biometricsEnabled = val);
@@ -245,7 +245,7 @@ class _SettingsViewState extends State<SettingsView> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryLavender,
+                      color: AppTheme.toxicGreen,
                       letterSpacing: 0.8,
                     ),
                   ),

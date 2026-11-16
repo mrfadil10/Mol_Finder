@@ -234,7 +234,7 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppTheme.primaryLavender,
+                              color: AppTheme.toxicGreen,
                               letterSpacing: 0.6,
                               height: 1.45,
                             ),
@@ -389,8 +389,8 @@ class _AnimatedSwiftyMarkPainter extends CustomPainter {
       final wave =
           math.sin((loopProgress * 2 * math.pi) - (i * math.pi * 0.45));
       final radius = baseRadius * atomIntro * (1.0 + 0.08 * wave);
-      final isMint = i == 0;
-      final color = isMint ? AppTheme.atomMint : AppTheme.primaryLavender;
+      final isGreen = i % 2 == 0;
+      final color = isGreen ? AppTheme.toxicGreen : AppTheme.primaryYellow;
 
       // Soft outer halo on active atom
       if (wave > 0.2) {

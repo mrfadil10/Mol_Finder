@@ -32,14 +32,14 @@ class ProteinTile extends StatelessWidget {
             color: isDark ? AppTheme.surfaceDark : const Color(0xFFEAF5EC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: AppTheme.primaryLavender.withValues(alpha: 0.4),
+              color: AppTheme.toxicGreen.withValues(alpha: 0.55),
               width: 1.5,
             ),
           ),
           child: const Center(
             child: Icon(
               Icons.science_outlined,
-              color: AppTheme.primaryLavender,
+              color: AppTheme.toxicGreen,
               size: 22,
             ),
           ),
