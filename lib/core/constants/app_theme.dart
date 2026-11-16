@@ -3,26 +3,32 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  // Figma Design System Tokens
-  static const Color bgDark = Color(0xFF0D1019);
-  static const Color surfaceDark = Color(0xFF171D2B);
-  static const Color cardPurple = Color(0xFF222138);
-  static const Color borderDark = Color(0xFF2A3245);
-  static const Color modalBg = Color(0xFF1B2131);
-  static const Color modalBorder = Color(0xFF333B50);
+  // Breaking Bad Theme Tokens (Obsidian Black, Hazmat Yellow, Toxic Chemical Green)
+  static const Color bgDark = Color(0xFF090D0A);        // Deep Lab Black
+  static const Color surfaceDark = Color(0xFF121813);   // Dark Charcoal Surface
+  static const Color cardPurple = Color(0xFF172019);    // Lab Container Dark
+  static const Color borderDark = Color(0xFF223125);    // Toxic Olive / Slate Border
+  static const Color modalBg = Color(0xFF101612);       // Dark Dialog Surface
+  static const Color modalBorder = Color(0xFF27382B);   // Dialog Border
 
-  static const Color primaryLavender = Color(0xFFB9A2FF);
-  static const Color secondaryLavender = Color(0xFFCBB9FF);
-  static const Color atomMint = Color(0xFF63E6DA);
-  static const Color textPrimary = Color(0xFFF4F2FC);
-  static const Color textSecondary = Color(0xFFA2ACC1);
+  // Primary Breaking Bad Colors
+  static const Color primaryYellow = Color(0xFFFFC72C);  // Walter White Hazmat Golden Yellow
+  static const Color secondaryYellow = Color(0xFFFFDF70);// Light Chemical Amber
+  static const Color toxicGreen = Color(0xFF00E676);     // Periodic Table [Br] [Ba] Emerald Green
+  static const Color darkGreen = Color(0xFF13381E);      // Deep Lab Green
+  static const Color textPrimary = Color(0xFFF4F7F4);    // Lab Off-White
+  static const Color textSecondary = Color(0xFF94A597);  // Muted Sage Gray
 
-  static const Color errorBadgeBg = Color(0xFF3C2833);
-  static const Color errorPink = Color(0xFFFFADB9);
+  static const Color errorBadgeBg = Color(0xFF331616);
+  static const Color errorPink = Color(0xFFFF5252);      // Chemical Hazard Red
 
-  // Legacy aliases kept for compatibility with 3D viewer / other screens
-  static const Color primaryTeal = primaryLavender;
-  static const Color accentCyan = atomMint;
+  // Aliases for seamless system-wide integration
+  static const Color primaryLavender = primaryYellow;
+  static const Color secondaryLavender = secondaryYellow;
+  static const Color atomMint = toxicGreen;
+
+  static const Color primaryTeal = toxicGreen;
+  static const Color accentCyan = primaryYellow;
   static const Color darkBg = bgDark;
   static const Color darkSurface = surfaceDark;
   static const Color darkCard = cardPurple;
@@ -131,7 +137,7 @@ class _SwiftyProteinMarkPainter extends CustomPainter {
     final lowerLeft = Offset(w * 0.3203, h * 0.7891);
 
     final bondPaint = Paint()
-      ..color = const Color(0xFF917CE8)
+      ..color = const Color(0xFF00C853)
       ..strokeWidth = w * 0.095
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round

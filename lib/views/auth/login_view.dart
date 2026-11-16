@@ -52,7 +52,7 @@ class _LoginViewState extends State<LoginView> {
   }) {
     showDialog(
       context: context,
-      barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+      barrierColor: const Color(0xFF060907).withValues(alpha: 0.82),
       builder: (ctx) => SwiftyErrorDialog(
         eyebrow: 'AUTHENTICATION',
         title: title,
@@ -199,7 +199,7 @@ class _LoginViewState extends State<LoginView> {
               errorBuilder: (_, _, _) => Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF2D2654), AppTheme.bgDark],
+                    colors: [Color(0xFF142918), AppTheme.bgDark],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),

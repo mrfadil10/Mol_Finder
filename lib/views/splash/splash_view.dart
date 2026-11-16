@@ -350,7 +350,7 @@ class _AnimatedSwiftyMarkPainter extends CustomPainter {
     final bondDrawProgress = (introProgress / 0.55).clamp(0.0, 1.0);
 
     final bondPaint = Paint()
-      ..color = const Color(0xFF917CE8)
+      ..color = const Color(0xFF00C853)
       ..strokeWidth = w * 0.095
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round

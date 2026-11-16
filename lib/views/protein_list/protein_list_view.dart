@@ -60,7 +60,7 @@ class _ProteinListViewState extends State<ProteinListView> {
       final errorMsg = provider.errorMessage ?? 'Failed to load ligand data.';
       showDialog(
         context: context,
-        barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+        barrierColor: const Color(0xFF060907).withValues(alpha: 0.82),
         builder: (ctx) => SwiftyErrorDialog(
           eyebrow: 'LIGAND FETCH ERROR',
           title: 'Could not load ligand',

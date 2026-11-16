@@ -269,7 +269,7 @@ class _ProteinViewState extends State<ProteinView>
 
     showDialog(
       context: context,
-      barrierColor: const Color(0xFF070911).withValues(alpha: 0.78),
+      barrierColor: const Color(0xFF060907).withValues(alpha: 0.82),
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         child: Container(

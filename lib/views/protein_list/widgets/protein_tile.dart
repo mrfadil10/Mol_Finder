@@ -29,7 +29,7 @@ class ProteinTile extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: isDark ? AppTheme.surfaceDark : const Color(0xFFF3EFFF),
+            color: isDark ? AppTheme.surfaceDark : const Color(0xFFEAF5EC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: AppTheme.primaryLavender.withValues(alpha: 0.4),
