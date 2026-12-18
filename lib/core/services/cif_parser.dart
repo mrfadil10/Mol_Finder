@@ -1,291 +1,111 @@
 import 'package:vector_math/vector_math_64.dart';
+
 import '../../models/atom.dart';
 import '../../models/bond.dart';
 import '../../models/molecule.dart';
+import 'cif_reader.dart';
 
-/// High-performance, robust CIF (Chemical Information File) parser.
-/// Parses mmCIF / PDBx ligand files according to the IUPAC/IUCr CIF specification.
+/// Parser for chemical component (ligand) files, such as those served by
+/// the RCSB Chemical Component Dictionary: `_chem_comp`, `_chem_comp_atom`
+/// and `_chem_comp_bond`.
 class CifParser {
-  /// Parses the raw string content of a .cif file into a [Molecule].
-  /// Throws [FormatException] if the file is invalid or cannot be parsed.
+  CifParser._();
+
+  /// Throws [FormatException] if the file has no usable atoms.
   static Molecule parse(String content, {String defaultId = 'LIG'}) {
     if (content.trim().isEmpty) {
       throw const FormatException('Empty CIF file');
     }
+    final doc = CifDocument.parse(content);
 
-    String ligandId = defaultId;
-    String name = '';
-    String formula = '';
-    double formulaWeight = 0.0;
-
-    final tokens = _tokenize(content);
-    int pos = 0;
-
-    final atoms = <Atom>[];
-    final atomMap = <String, Atom>{};
-    final bonds = <Bond>[];
-
-    while (pos < tokens.length) {
-      final token = tokens[pos];
-
-      if (token == 'loop_') {
-        pos++;
-        // Read header tags
-        final headers = <String>[];
-        while (pos < tokens.length && tokens[pos].startsWith('_')) {
-          headers.add(tokens[pos]);
-          pos++;
-        }
-
-        if (headers.isEmpty) continue;
-
-        final isAtomLoop = headers.any((h) => h.startsWith('_chem_comp_atom.'));
-        final isBondLoop = headers.any((h) => h.startsWith('_chem_comp_bond.'));
-
-        final colCount = headers.length;
-        if (colCount == 0) continue;
-
-        final headerMap = <String, int>{};
-        for (int i = 0; i < headers.length; i++) {
-          headerMap[headers[i]] = i;
-        }
-
-        // Read table rows
-        while (pos < tokens.length &&
-            !tokens[pos].startsWith('_') &&
-            tokens[pos] != 'loop_' &&
-            tokens[pos] != 'data_' &&
-            tokens[pos] != 'stop_') {
-          // Check if we have enough tokens for a full row
-          if (pos + colCount > tokens.length) {
-            break;
-          }
-
-          final row = tokens.sublist(pos, pos + colCount);
-          pos += colCount;
-
-          if (isAtomLoop) {
-            final atom = _parseAtomRow(row, headerMap);
-            if (atom != null) {
-              atoms.add(atom);
-              atomMap[atom.id] = atom;
-            }
-          } else if (isBondLoop) {
-            final bond = _parseBondRow(row, headerMap, atomMap);
-            if (bond != null) {
-              bonds.add(bond);
-            }
-          }
-        }
-      } else if (token.startsWith('_chem_comp.')) {
-        final key = token;
-        pos++;
-        if (pos < tokens.length) {
-          final value = tokens[pos];
-          pos++;
-          if (key == '_chem_comp.id' && value != '?') {
-            ligandId = value;
-          } else if (key == '_chem_comp.name' && value != '?') {
-            name = value;
-          } else if (key == '_chem_comp.formula' && value != '?') {
-            formula = value;
-          } else if (key == '_chem_comp.formula_weight' && value != '?') {
-            formulaWeight = double.tryParse(value) ?? 0.0;
-          }
-        }
-      } else {
-        pos++;
-      }
-    }
-
+    final comp = doc['chem_comp'];
+    final atoms = _parseAtoms(doc['chem_comp_atom']);
     if (atoms.isEmpty) {
       throw const FormatException('No valid atomic coordinates found in CIF');
     }
+    final bonds = _parseBonds(doc['chem_comp_bond'], {
+      for (final a in atoms) a.id: a,
+    });
 
     return Molecule(
-      id: ligandId,
-      name: name,
-      formula: formula,
-      formulaWeight: formulaWeight,
+      id: comp?.single('id') ?? defaultId,
+      name: comp?.single('name') ?? '',
+      formula: comp?.single('formula') ?? '',
+      formulaWeight:
+          double.tryParse(comp?.single('formula_weight') ?? '') ?? 0.0,
       atoms: atoms,
       bonds: bonds,
     );
   }
 
-  static Atom? _parseAtomRow(List<String> row, Map<String, int> headers) {
-    final idIdx = headers['_chem_comp_atom.atom_id'];
-    final symbolIdx = headers['_chem_comp_atom.type_symbol'];
+  static List<Atom> _parseAtoms(CifCategory? table) {
+    if (table == null) return [];
+    final atoms = <Atom>[];
+    for (var r = 0; r < table.rowCount; r++) {
+      final id = table.get(r, 'atom_id');
+      final symbol = table.get(r, 'type_symbol');
+      if (id == null || symbol == null) continue;
 
-    if (idIdx == null || symbolIdx == null) return null;
+      // Experimental model coordinates, else the idealized ones.
+      var position = _vector(
+        table,
+        r,
+        'model_Cartn_x',
+        'model_Cartn_y',
+        'model_Cartn_z',
+      );
+      position ??= _vector(
+        table,
+        r,
+        'pdbx_model_Cartn_x_ideal',
+        'pdbx_model_Cartn_y_ideal',
+        'pdbx_model_Cartn_z_ideal',
+      );
+      if (position == null) continue;
 
-    final id = row[idIdx];
-    final symbol = row[symbolIdx];
-
-    // Try Cartn_x/y/z, fallback to ideal x/y/z if missing or '?'
-    double? x = _tryGetCoordinate(row, headers, '_chem_comp_atom.model_Cartn_x');
-    double? y = _tryGetCoordinate(row, headers, '_chem_comp_atom.model_Cartn_y');
-    double? z = _tryGetCoordinate(row, headers, '_chem_comp_atom.model_Cartn_z');
-
-    if (x == null || y == null || z == null) {
-      x = _tryGetCoordinate(row, headers, '_chem_comp_atom.pdbx_model_Cartn_x_ideal');
-      y = _tryGetCoordinate(row, headers, '_chem_comp_atom.pdbx_model_Cartn_y_ideal');
-      z = _tryGetCoordinate(row, headers, '_chem_comp_atom.pdbx_model_Cartn_z_ideal');
+      atoms.add(
+        Atom(
+          id: id,
+          symbol: symbol,
+          position: position,
+          charge: double.tryParse(table.get(r, 'charge') ?? '') ?? 0.0,
+          isAromatic: table.get(r, 'pdbx_aromatic_flag')?.toUpperCase() == 'Y',
+        ),
+      );
     }
-
-    if (x == null || y == null || z == null) return null;
-
-    double charge = 0.0;
-    final chargeIdx = headers['_chem_comp_atom.charge'];
-    if (chargeIdx != null && chargeIdx < row.length) {
-      charge = double.tryParse(row[chargeIdx]) ?? 0.0;
-    }
-
-    bool isAromatic = false;
-    final aromIdx = headers['_chem_comp_atom.pdbx_aromatic_flag'];
-    if (aromIdx != null && aromIdx < row.length) {
-      isAromatic = row[aromIdx].toUpperCase() == 'Y';
-    }
-
-    return Atom(
-      id: id,
-      symbol: symbol,
-      position: Vector3(x, y, z),
-      charge: charge,
-      isAromatic: isAromatic,
-    );
+    return atoms;
   }
 
-  static Bond? _parseBondRow(
-    List<String> row,
-    Map<String, int> headers,
-    Map<String, Atom> atomMap,
+  static List<Bond> _parseBonds(CifCategory? table, Map<String, Atom> byId) {
+    if (table == null) return [];
+    final bonds = <Bond>[];
+    for (var r = 0; r < table.rowCount; r++) {
+      final a = byId[table.get(r, 'atom_id_1')];
+      final b = byId[table.get(r, 'atom_id_2')];
+      if (a == null || b == null) continue;
+      bonds.add(
+        Bond(
+          atom1: a,
+          atom2: b,
+          order: BondOrder.fromString(table.get(r, 'value_order') ?? ''),
+          isAromatic: table.get(r, 'pdbx_aromatic_flag')?.toUpperCase() == 'Y',
+        ),
+      );
+    }
+    return bonds;
+  }
+
+  static Vector3? _vector(
+    CifCategory table,
+    int row,
+    String x,
+    String y,
+    String z,
   ) {
-    final id1Idx = headers['_chem_comp_bond.atom_id_1'];
-    final id2Idx = headers['_chem_comp_bond.atom_id_2'];
-    if (id1Idx == null || id2Idx == null) return null;
-
-    final id1 = row[id1Idx];
-    final id2 = row[id2Idx];
-
-    final atom1 = atomMap[id1];
-    final atom2 = atomMap[id2];
-    if (atom1 == null || atom2 == null) return null;
-
-    BondOrder order = BondOrder.single;
-    final orderIdx = headers['_chem_comp_bond.value_order'];
-    if (orderIdx != null && orderIdx < row.length) {
-      order = BondOrder.fromString(row[orderIdx]);
-    }
-
-    bool isAromatic = false;
-    final aromIdx = headers['_chem_comp_bond.pdbx_aromatic_flag'];
-    if (aromIdx != null && aromIdx < row.length) {
-      isAromatic = row[aromIdx].toUpperCase() == 'Y';
-    }
-
-    return Bond(
-      atom1: atom1,
-      atom2: atom2,
-      order: order,
-      isAromatic: isAromatic,
-    );
-  }
-
-  static double? _tryGetCoordinate(
-    List<String> row,
-    Map<String, int> headers,
-    String colName,
-  ) {
-    final idx = headers[colName];
-    if (idx != null && idx < row.length) {
-      final val = row[idx];
-      if (val != '?' && val != '.') {
-        return double.tryParse(val);
-      }
-    }
-    return null;
-  }
-
-  /// Tokenizes CIF file handling:
-  /// - Multiline text starting with ';' on a new line
-  /// - Quoted strings: '...' and "..."
-  /// - Comments starting with '#'
-  /// - Whitespace separation
-  static List<String> _tokenize(String text) {
-    final tokens = <String>[];
-    final len = text.length;
-    int i = 0;
-
-    while (i < len) {
-      final c = text[i];
-
-      // Handle multiline text block starting with ';' at line beginning
-      if (c == ';' && (i == 0 || text[i - 1] == '\n' || text[i - 1] == '\r')) {
-        i++; // skip initial ';'
-        final start = i;
-        while (i < len) {
-          if (text[i] == ';' &&
-              (i > 0 && (text[i - 1] == '\n' || text[i - 1] == '\r'))) {
-            break;
-          }
-          i++;
-        }
-        tokens.add(text.substring(start, i).trim());
-        if (i < len && text[i] == ';') i++; // skip closing ';'
-        continue;
-      }
-
-      // Skip whitespace
-      if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-        i++;
-        continue;
-      }
-
-      // Skip comments
-      if (c == '#') {
-        while (i < len && text[i] != '\n' && text[i] != '\r') {
-          i++;
-        }
-        continue;
-      }
-
-      // Quoted string with double quote
-      if (c == '"') {
-        i++;
-        final start = i;
-        while (i < len && text[i] != '"') {
-          i++;
-        }
-        tokens.add(text.substring(start, i));
-        if (i < len && text[i] == '"') i++;
-        continue;
-      }
-
-      // Quoted string with single quote
-      if (c == "'") {
-        i++;
-        final start = i;
-        while (i < len && text[i] != "'") {
-          i++;
-        }
-        tokens.add(text.substring(start, i));
-        if (i < len && text[i] == "'") i++;
-        continue;
-      }
-
-      // Regular bareword token
-      final start = i;
-      while (i < len &&
-          text[i] != ' ' &&
-          text[i] != '\t' &&
-          text[i] != '\r' &&
-          text[i] != '\n' &&
-          text[i] != '#') {
-        i++;
-      }
-      tokens.add(text.substring(start, i));
-    }
-
-    return tokens;
+    final vx = double.tryParse(table.get(row, x) ?? '');
+    final vy = double.tryParse(table.get(row, y) ?? '');
+    final vz = double.tryParse(table.get(row, z) ?? '');
+    if (vx == null || vy == null || vz == null) return null;
+    return Vector3(vx, vy, vz);
   }
 }

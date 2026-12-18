@@ -1,7 +1,18 @@
 import 'dart:math' as math;
+
 import 'package:vector_math/vector_math_64.dart';
+
 import 'atom.dart';
 import 'bond.dart';
+import 'residue.dart';
+
+enum MoleculeKind {
+  /// A single chemical component from the ligand dictionary.
+  ligand,
+
+  /// A full PDB entry: chains, ligands and water.
+  structure,
+}
 
 class Molecule {
   final String id;
@@ -10,6 +21,13 @@ class Molecule {
   final double formulaWeight;
   final List<Atom> atoms;
   final List<Bond> bonds;
+  final MoleculeKind kind;
+
+  /// Polymer chains, in file order. Empty for ligands.
+  final List<Chain> chains;
+
+  /// Ligands bound to a structure (not water). Empty for ligands.
+  final List<Residue> ligands;
 
   late final Vector3 centerOfMass;
   late final double boundingRadius;
@@ -23,11 +41,20 @@ class Molecule {
     this.formulaWeight = 0.0,
     required this.atoms,
     required this.bonds,
+    this.kind = MoleculeKind.ligand,
+    this.chains = const [],
+    this.ligands = const [],
   }) {
     _computeBounds();
   }
 
+  /// Bounds cover everything but water, which crystal structures scatter
+  /// far around the molecule.
   void _computeBounds() {
+    final solid = this.atoms
+        .where((a) => a.residue?.kind != ResidueKind.water)
+        .toList();
+    final atoms = solid.isEmpty ? this.atoms : solid;
     if (atoms.isEmpty) {
       centerOfMass = Vector3.zero();
       boundingRadius = 1.0;
@@ -71,8 +98,8 @@ class Molecule {
         maxDistSq = dSq;
       }
     }
-    boundingRadius = math.sqrt(maxDistSq);
-    if (boundingRadius < 1.0) boundingRadius = 1.0;
+    // At least 1 Å, so single atoms still get a sensible camera distance.
+    boundingRadius = math.max(1.0, math.sqrt(maxDistSq));
   }
 
   Map<String, int> get elementCounts {

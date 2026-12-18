@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+
+import '../platform/key_derivation.dart';
 
 class AuthResult {
   final bool success;
@@ -25,18 +29,81 @@ class AuthService {
   static const String _saltPrefix = 'salt_';
   static const String _lastUserKey = 'last_authenticated_user';
 
-  /// Hashes a password with salt using 10,000 rounds of HMAC-SHA256
-  static String hashPassword(String password, String salt) {
-    var key = utf8.encode(password);
-    var bytes = utf8.encode(salt);
-    var hmac = Hmac(sha256, key);
-    var digest = hmac.convert(bytes);
+  /// PBKDF2 iteration count for new hashes. Mobile builds run PBKDF2 in pure
+  /// Dart, which is slower than native code, so this is tuned to stay well
+  /// under a second on a phone; raise it as devices get faster (old hashes
+  /// keep their own count).
+  static const int pbkdf2Iterations = 60000;
+  static const String _hashScheme = 'pbkdf2-sha256';
 
-    // Multiple iterations for key stretching
+  /// Derives password hashes without blocking the UI (see key_derivation).
+  /// Tests swap in the pure-Dart version, because fake-async widget tests
+  /// cannot wait on another isolate.
+  @visibleForTesting
+  static Future<List<int>> Function(
+    List<int> password,
+    List<int> salt,
+    int iterations,
+    int keyLength,
+  )
+  deriveKey = deriveKeyPbkdf2Sha256;
+
+  /// Returns a self-describing hash: `pbkdf2-sha256$<iterations>$<hex>`.
+  static Future<String> hashPassword(
+    String password,
+    String salt, {
+    int iterations = pbkdf2Iterations,
+  }) async {
+    final key = await deriveKey(
+      utf8.encode(password),
+      utf8.encode(salt),
+      iterations,
+      32,
+    );
+    final hex = key.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '$_hashScheme\$$iterations\$$hex';
+  }
+
+  /// The scheme used before PBKDF2 (a bare hex digest). Only kept so that
+  /// existing accounts can still sign in once and be upgraded.
+  static String _legacyHash(String password, String salt) {
+    final hmac = Hmac(sha256, utf8.encode(password));
+    var digest = hmac.convert(utf8.encode(salt));
     for (int i = 0; i < 5000; i++) {
       digest = hmac.convert(digest.bytes);
     }
     return digest.toString();
+  }
+
+  /// Checks [password] against a stored hash of either scheme.
+  static Future<bool> verifyPassword(
+    String password,
+    String salt,
+    String stored,
+  ) async {
+    final parts = stored.split(r'$');
+    if (parts.length == 3 && parts[0] == _hashScheme) {
+      final iterations = int.tryParse(parts[1]);
+      if (iterations == null || iterations < 1) return false;
+      return constantTimeEquals(
+        await hashPassword(password, salt, iterations: iterations),
+        stored,
+      );
+    }
+    return constantTimeEquals(_legacyHash(password, salt), stored);
+  }
+
+  static bool _needsRehash(String stored) =>
+      stored != '' && !stored.startsWith('$_hashScheme\$$pbkdf2Iterations\$');
+
+  /// Compares two strings without returning early on the first difference.
+  static bool constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
   }
 
   /// Generates a cryptographically random salt
@@ -88,11 +155,13 @@ class AuthService {
     // Check if user already exists
     final existing = await _storage.read(key: '$_usersPrefix$cleanUser');
     if (existing != null) {
-      return const AuthResult.failure('Username already exists. Please choose another.');
+      return const AuthResult.failure(
+        'Username already exists. Please choose another.',
+      );
     }
 
     final salt = _generateSalt();
-    final hash = hashPassword(password, salt);
+    final hash = await hashPassword(password, salt);
 
     await _storage.write(key: '$_usersPrefix$cleanUser', value: hash);
     await _storage.write(key: '$_saltPrefix$cleanUser', value: salt);
@@ -102,7 +171,10 @@ class AuthService {
   }
 
   /// Logs in with username and password
-  static Future<AuthResult> loginWithPassword(String username, String password) async {
+  static Future<AuthResult> loginWithPassword(
+    String username,
+    String password,
+  ) async {
     final cleanUser = username.trim().toLowerCase();
     final storedHash = await _storage.read(key: '$_usersPrefix$cleanUser');
     final storedSalt = await _storage.read(key: '$_saltPrefix$cleanUser');
@@ -111,8 +183,12 @@ class AuthService {
       return const AuthResult.failure('Invalid username or password.');
     }
 
-    final inputHash = hashPassword(password, storedSalt);
-    if (inputHash == storedHash) {
+    final ok = await verifyPassword(password, storedSalt, storedHash);
+    if (ok) {
+      if (_needsRehash(storedHash)) {
+        final upgraded = await hashPassword(password, storedSalt);
+        await _storage.write(key: '$_usersPrefix$cleanUser', value: upgraded);
+      }
       await _storage.write(key: _lastUserKey, value: cleanUser);
       return const AuthResult.success();
     } else {
@@ -131,8 +207,16 @@ class AuthService {
     }
   }
 
-  /// Authenticates using biometrics (Fingerprint / Face ID / Iris)
+  /// Unlocks with biometrics (fingerprint / Face ID / iris) as the last user
+  /// who signed in with a password. Biometrics only prove that the device
+  /// owner is present, so they are never accepted without an existing account.
   static Future<AuthResult> authenticateWithBiometrics() async {
+    final username = await getBiometricUser();
+    if (username == null) {
+      return const AuthResult.failure(
+        'Sign in with your password once to enable biometric unlock.',
+      );
+    }
     try {
       final available = await isBiometricsAvailable();
       if (!available) {
@@ -142,7 +226,7 @@ class AuthService {
       }
 
       final authenticated = await _localAuth.authenticate(
-        localizedReason: 'Authenticate to access Swifty Protein molecular database',
+        localizedReason: 'Unlock Mol Finder as $username',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );
@@ -150,7 +234,9 @@ class AuthService {
       if (authenticated) {
         return const AuthResult.success();
       } else {
-        return const AuthResult.failure('Authentication failed. Please try again.');
+        return const AuthResult.failure(
+          'Authentication failed. Please try again.',
+        );
       }
     } on PlatformException catch (e) {
       switch (e.code) {
@@ -165,7 +251,9 @@ class AuthService {
             'Too many failed attempts. Biometrics locked out. Please use password.',
           );
         default:
-          return AuthResult.failure(e.message ?? 'Biometric authentication failed.');
+          return AuthResult.failure(
+            e.message ?? 'Biometric authentication failed.',
+          );
       }
     } catch (e) {
       return AuthResult.failure('Authentication error: ${e.toString()}');
@@ -175,6 +263,15 @@ class AuthService {
   /// Gets the last authenticated username if any
   static Future<String?> getLastUsername() async {
     return await _storage.read(key: _lastUserKey);
+  }
+
+  /// The account biometric unlock signs in to: the last user, if their
+  /// account still exists.
+  static Future<String?> getBiometricUser() async {
+    final username = await getLastUsername();
+    if (username == null || username.isEmpty) return null;
+    final hash = await _storage.read(key: '$_usersPrefix$username');
+    return hash == null ? null : username;
   }
 
   /// Checks if at least one user account exists

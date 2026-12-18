@@ -1,5 +1,5 @@
 name: swifty_protein
-description: "A new Flutter project."
+description: "3D molecule and ligand viewer for the RCSB Protein Data Bank."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -42,6 +42,7 @@ dependencies:
   share_plus: ^13.3.1
   vector_math: ^2.4.4
   provider: ^6.1.5+1
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +68,9 @@ flutter:
 
   assets:
     - assets/
+
+  shaders:
+    - shaders/impostor.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

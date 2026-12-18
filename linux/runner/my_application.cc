@@ -45,11 +45,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "swifty_protein");
+    gtk_header_bar_set_title(header_bar, "Mol Finder");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "swifty_protein");
+    gtk_window_set_title(window, "Mol Finder");
   }
 
   gtk_window_set_default_size(window, 1280, 720);

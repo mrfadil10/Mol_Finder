@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 class SplashView extends StatefulWidget {
@@ -11,7 +12,8 @@ class SplashView extends StatefulWidget {
   State<SplashView> createState() => _SplashViewState();
 }
 
-class _SplashViewState extends State<SplashView> with SingleTickerProviderStateMixin {
+class _SplashViewState extends State<SplashView>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   Timer? _timer;
 
@@ -23,7 +25,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
       duration: const Duration(seconds: 4),
     )..repeat();
 
-    // Subject VI.1 requirement: visible for at least 1-2 seconds
+    // Keep the splash up long enough to be seen
     _timer = Timer(const Duration(milliseconds: 2200), () {
       if (mounted) {
         widget.onSplashComplete();
@@ -60,7 +62,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
             ),
             const SizedBox(height: 36),
             const Text(
-              'Swifty Protein',
+              'Mol Finder',
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
@@ -90,10 +92,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
             const SizedBox(height: 16),
             const Text(
               'Loading ligands...',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.white54,
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.white54),
             ),
           ],
         ),
@@ -123,7 +122,9 @@ class _SplashOrbPainter extends CustomPainter {
     );
 
     final corePaint = Paint()
-      ..shader = coreGradient.createShader(Rect.fromCircle(center: center, radius: radius * 0.9));
+      ..shader = coreGradient.createShader(
+        Rect.fromCircle(center: center, radius: radius * 0.9),
+      );
     canvas.drawCircle(center, radius * 0.9, corePaint);
 
     // Orbital ring 1
@@ -136,7 +137,11 @@ class _SplashOrbPainter extends CustomPainter {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(progress * 2 * math.pi);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: radius * 2.2, height: radius * 0.9),
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: radius * 2.2,
+        height: radius * 0.9,
+      ),
       ringPaint1,
     );
     // Electron 1
@@ -156,7 +161,11 @@ class _SplashOrbPainter extends CustomPainter {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(-progress * 2 * math.pi + math.pi / 3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: radius * 2.2, height: radius * 0.9),
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: radius * 2.2,
+        height: radius * 0.9,
+      ),
       ringPaint2,
     );
     // Electron 2

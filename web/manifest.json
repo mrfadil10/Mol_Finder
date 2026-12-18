@@ -1,11 +1,11 @@
 {
-    "name": "swifty_protein",
-    "short_name": "swifty_protein",
+    "name": "Mol Finder",
+    "short_name": "Mol Finder",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "3D molecule and ligand viewer for the RCSB Protein Data Bank.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

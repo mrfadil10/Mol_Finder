@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'dart:io';
+
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
+
 import '../../models/molecule.dart';
+import '../platform/ligand_cache.dart';
+import '../platform/ligand_cache_factory.dart';
 import 'cif_parser.dart';
 
 class ApiException implements Exception {
@@ -19,91 +21,71 @@ class ApiService {
   static const Duration timeoutDuration = Duration(seconds: 15);
   static const String baseUrl = 'https://files.rcsb.org/ligands/view';
 
-  /// Directory where cached CIF files are stored
-  static Future<Directory> _getCacheDirectory() async {
-    final baseDir = await getApplicationDocumentsDirectory();
-    final cacheDir = Directory('${baseDir.path}/ligand_cache');
-    if (!await cacheDir.exists()) {
-      await cacheDir.create(recursive: true);
-    }
-    return cacheDir;
-  }
+  static final LigandCache _cache = createLigandCache();
 
-  /// Fetches a ligand's CIF data.
-  /// Checks offline cache first; if not present, fetches from RCSB with timeout.
+  /// Loads a ligand from the local cache, or downloads it from RCSB and
+  /// caches it.
   static Future<Molecule> fetchMolecule(String ligandId) async {
-    final cleanId = ligandId.trim().toUpperCase();
-    final cacheDir = await _getCacheDirectory();
-    final cachedFile = File('${cacheDir.path}/$cleanId.cif');
+    final id = ligandId.trim().toUpperCase();
 
-    // 1. Check local cache (offline capability)
-    if (await cachedFile.exists()) {
+    final cached = await _readCache(id);
+    if (cached != null) {
       try {
-        final content = await cachedFile.readAsString();
-        if (content.isNotEmpty) {
-          return CifParser.parse(content, defaultId: cleanId);
-        }
-      } catch (e) {
-        // If cached file is corrupted, delete and re-fetch
-        await cachedFile.delete().catchError((_) => cachedFile);
+        return CifParser.parse(cached, defaultId: id);
+      } on FormatException {
+        await _cache.delete(id).catchError((_) {}); // corrupted: re-download
       }
     }
 
-    // 2. Fetch from RCSB API
-    final url = Uri.parse('$baseUrl/$cleanId.cif');
-    String body;
-
+    final String body;
     try {
-      final response = await http.get(url).timeout(timeoutDuration);
-
-      if (response.statusCode == 200) {
-        body = response.body;
-        // Save to cache for offline access
-        await cachedFile.writeAsString(body).catchError((_) => cachedFile);
-      } else if (response.statusCode == 404) {
+      final response = await http
+          .get(Uri.parse('$baseUrl/$id.cif'))
+          .timeout(timeoutDuration);
+      if (response.statusCode == 404) {
         throw const ApiException(
           'Ligand not found (404). This ligand may not exist in the database.',
           404,
         );
-      } else {
+      }
+      if (response.statusCode != 200) {
         throw ApiException(
           'Failed to load ligand. Server returned HTTP ${response.statusCode}.',
           response.statusCode,
         );
       }
+      body = response.body;
     } on TimeoutException {
       throw const ApiException('Request timeout. Please try again.');
-    } on SocketException {
-      // Check if we have cached copy despite internet failure
-      if (await cachedFile.exists()) {
-        final content = await cachedFile.readAsString();
-        return CifParser.parse(content, defaultId: cleanId);
-      }
-      throw const ApiException('No internet connection. Please check your network.');
-    } on ApiException {
-      rethrow;
-    } catch (e) {
-      if (e.toString().contains('Failed host lookup')) {
-        throw const ApiException('No internet connection. Please check your network.');
-      }
-      throw ApiException('Network error occurred: ${e.toString()}');
+    } on http.ClientException {
+      // Covers no connection on every platform (wraps SocketException on
+      // native, a failed fetch on the web).
+      throw const ApiException(
+        'No internet connection. Please check your network.',
+      );
     }
 
-    // 3. Parse downloaded CIF
+    final Molecule molecule;
     try {
-      return CifParser.parse(body, defaultId: cleanId);
-    } catch (e) {
-      throw const ApiException('Failed to parse ligand data. The file may be corrupted.');
+      molecule = CifParser.parse(body, defaultId: id);
+    } on FormatException {
+      throw const ApiException(
+        'Failed to parse ligand data. The file may be corrupted.',
+      );
+    }
+    await _cache.write(id, body).catchError((_) {});
+    return molecule;
+  }
+
+  static Future<String?> _readCache(String id) async {
+    try {
+      final content = await _cache.read(id);
+      return (content == null || content.isEmpty) ? null : content;
+    } catch (_) {
+      return null;
     }
   }
 
-  /// Clears local ligand cache if user wants to free storage
-  static Future<void> clearCache() async {
-    try {
-      final cacheDir = await _getCacheDirectory();
-      if (await cacheDir.exists()) {
-        await cacheDir.delete(recursive: true);
-      }
-    } catch (_) {}
-  }
+  /// Deletes every cached ligand file.
+  static Future<void> clearCache() => _cache.clear().catchError((_) {});
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 
 class LoginView extends StatefulWidget {
@@ -113,13 +114,7 @@ class _LoginViewState extends State<LoginView> {
 
   Future<void> _handleBiometrics() async {
     final auth = context.read<AuthProvider>();
-    if (!auth.isBiometricsAvailable) {
-      _showErrorDialog(
-        'Biometrics Unavailable',
-        'Biometric authentication is not supported or enrolled on this device. Please use your username and password.',
-      );
-      return;
-    }
+    if (!auth.canUseBiometrics) return;
 
     final result = await auth.authenticateWithBiometrics();
     if (!mounted) return;
@@ -175,7 +170,7 @@ class _LoginViewState extends State<LoginView> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Swifty Protein',
+                    'Mol Finder',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
@@ -189,7 +184,9 @@ class _LoginViewState extends State<LoginView> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
-                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      color: isDark
+                          ? Colors.grey.shade400
+                          : Colors.grey.shade600,
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -247,7 +244,9 @@ class _LoginViewState extends State<LoginView> {
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                          _obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
                         ),
                         onPressed: () {
                           setState(() => _obscurePassword = !_obscurePassword);
@@ -317,8 +316,45 @@ class _LoginViewState extends State<LoginView> {
 
                   const SizedBox(height: 20),
 
+                  // Web demo: skip the account step
+                  if (auth.canContinueAsGuest) ...[
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        side: const BorderSide(
+                          color: Color(0xFF00ADB5),
+                          width: 1.5,
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.visibility_outlined,
+                        color: Color(0xFF00ADB5),
+                      ),
+                      label: const Text(
+                        'Try as guest',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF00ADB5),
+                        ),
+                      ),
+                      onPressed: _isLoading ? null : auth.continueAsGuest,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Web demo: accounts are stored in this browser only.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                  ]
                   // Biometric Authentication Section
-                  if (!_isRegisterMode) ...[
+                  else if (!_isRegisterMode) ...[
                     Row(
                       children: [
                         Expanded(child: Divider(color: Colors.grey.shade700)),
@@ -339,16 +375,23 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 16),
 
-                    if (auth.isBiometricsAvailable)
+                    if (auth.canUseBiometrics)
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          side: const BorderSide(color: Color(0xFF00ADB5), width: 1.5),
+                          side: const BorderSide(
+                            color: Color(0xFF00ADB5),
+                            width: 1.5,
+                          ),
                         ),
-                        icon: const Icon(Icons.fingerprint, color: Color(0xFF00ADB5), size: 26),
+                        icon: const Icon(
+                          Icons.fingerprint,
+                          color: Color(0xFF00ADB5),
+                          size: 26,
+                        ),
                         label: const Text(
                           'Unlock with Biometrics (Touch / Face ID)',
                           style: TextStyle(
@@ -363,16 +406,24 @@ class _LoginViewState extends State<LoginView> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.fingerprint, color: Colors.grey.shade500, size: 22),
+                            Icon(
+                              Icons.fingerprint,
+                              color: Colors.grey.shade500,
+                              size: 22,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Biometrics is not supported on this device. Sign in with password above.',
+                                auth.isBiometricsAvailable
+                                    ? 'Sign in with your password once to enable biometric unlock.'
+                                    : 'Biometrics is not available on this device. Sign in with your password above.',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.grey.shade500,

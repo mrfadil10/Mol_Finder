@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:vector_math/vector_math_64.dart';
+
 import '../core/constants/cpk_colors.dart';
+import 'residue.dart';
 
 class Atom {
   final String id;
@@ -9,13 +11,20 @@ class Atom {
   final double charge;
   final bool isAromatic;
 
+  /// The residue this atom belongs to, for atoms of a full PDB entry.
+  /// Null for standalone ligands.
+  Residue? residue;
+
   Atom({
     required this.id,
     required this.symbol,
     required this.position,
     this.charge = 0.0,
     this.isAromatic = false,
+    this.residue,
   });
+
+  bool get isHydrogen => symbol == 'H' || symbol == 'D';
 
   Color get cpkColor => CpkColors.getColor(symbol);
   double get vdwRadius => CpkColors.getVdwRadius(symbol);

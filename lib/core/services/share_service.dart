@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../../models/molecule.dart';
 
 class ShareService {
@@ -16,7 +16,8 @@ class ShareService {
   }) async {
     try {
       final boundary =
-          boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+          boundaryKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) return false;
 
       // Render at 3.0 pixel ratio for crisp high-resolution export
@@ -26,30 +27,35 @@ class ShareService {
 
       final pngBytes = byteData.buffer.asUint8List();
 
-      final tempDir = await getTemporaryDirectory();
-      final shareDir = Directory('${tempDir.path}/shares');
-      if (!await shareDir.exists()) {
-        await shareDir.create(recursive: true);
-      }
-
-      final file = File('${shareDir.path}/ligand_${molecule.id}.png');
-      await file.writeAsBytes(pngBytes);
-
-      // Custom message with ligand details (Bonus VII.5)
-      final formulaStr = molecule.formula.isNotEmpty ? molecule.formula : 'Unknown';
+      // Share text with the ligand details
+      final formulaStr = molecule.formula.isNotEmpty
+          ? molecule.formula
+          : 'Unknown';
       final nameStr = molecule.name.isNotEmpty ? molecule.name : molecule.id;
-      final message = 'Swifty Protein: Ligand ${molecule.id}\n'
+      final kind = molecule.kind == MoleculeKind.structure
+          ? 'PDB entry'
+          : 'Ligand';
+      final message =
+          'Mol Finder: $kind ${molecule.id}\n'
           'Name: $nameStr\n'
-          'Formula: $formulaStr\n'
+          '${molecule.formula.isNotEmpty ? 'Formula: $formulaStr\n' : ''}'
           'Atoms: ${molecule.atoms.length} | Bonds: ${molecule.bonds.length}\n'
           'Visualized via RCSB Protein Data Bank';
 
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(file.path, mimeType: 'image/png', name: '${molecule.id}.png')],
+          files: [
+            XFile.fromData(
+              pngBytes,
+              mimeType: 'image/png',
+              name: '${molecule.id}.png',
+            ),
+          ],
           text: message,
-          subject: 'Ligand ${molecule.id} - Swifty Protein',
+          subject: '$kind ${molecule.id} - Mol Finder',
           sharePositionOrigin: sharePositionOrigin,
+          // Browsers without the Web Share API download the PNG instead.
+          fileNameOverrides: ['${molecule.id}.png'],
         ),
       );
       return true;
