@@ -2,19 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/constants/app_theme.dart';
+import 'core/navigation/deep_link.dart';
 import 'providers/auth_provider.dart';
+import 'providers/deep_link_provider.dart';
 import 'providers/ligand_list_provider.dart';
 import 'views/auth/login_view.dart';
+import 'views/deep_link_page.dart';
 import 'views/home/home_view.dart';
 import 'views/splash/splash_view.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MolFinderApp());
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  // On the web this is the URL's fragment: #/structure/1HSG?focus=MK1
+  final link = DeepLink.parse(binding.platformDispatcher.defaultRouteName);
+  runApp(MolFinderApp(initialLink: link));
 }
 
 class MolFinderApp extends StatelessWidget {
-  const MolFinderApp({super.key});
+  final DeepLink? initialLink;
+
+  const MolFinderApp({super.key, this.initialLink});
 
   @override
   Widget build(BuildContext context) {
@@ -22,15 +29,40 @@ class MolFinderApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => LigandListProvider()),
+        ChangeNotifierProvider(create: (_) => DeepLinkProvider(initialLink)),
       ],
-      child: MaterialApp(
-        title: 'Mol Finder',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark,
-        home: const HomeView(),
-        builder: (context, navigator) => AuthGate(app: navigator!),
+      // Builder: the routes below read providers from this context.
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'Mol Finder',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.dark,
+          // The navigator is built once the user has signed in (AuthGate
+          // shows the login screen until then), so a link the app was opened
+          // with is opened here, on top of the home screen, exactly once.
+          onGenerateInitialRoutes: (_) {
+            final link = context.read<DeepLinkProvider>().take();
+            return [
+              MaterialPageRoute<void>(
+                settings: const RouteSettings(name: '/'),
+                builder: (_) => const HomeView(),
+              ),
+              if (link != null) DeepLinkPage.route(link),
+            ];
+          },
+          // A link typed or pasted while the app is open.
+          onGenerateRoute: (settings) {
+            final link = DeepLink.parse(settings.name);
+            if (link != null) return DeepLinkPage.route(link);
+            return MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/'),
+              builder: (_) => const HomeView(),
+            );
+          },
+          builder: (context, navigator) => AuthGate(app: navigator!),
+        ),
       ),
     );
   }

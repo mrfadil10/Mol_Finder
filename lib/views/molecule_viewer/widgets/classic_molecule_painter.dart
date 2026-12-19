@@ -1,3 +1,5 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -132,7 +134,7 @@ class ClassicMoleculePainter extends CustomPainter {
     // Selection ring if atom is tapped
     if (item.isSelected) {
       final glowPaint = Paint()
-        ..color = const Color(0xFF00FFF5)
+        ..color = AppTheme.green
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3.0;
       canvas.drawCircle(center, r + 4.0, glowPaint);

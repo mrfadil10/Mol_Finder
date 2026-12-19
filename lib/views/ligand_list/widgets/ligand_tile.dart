@@ -1,3 +1,4 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../../models/ligand_entry.dart';
@@ -87,7 +88,7 @@ class LigandTile extends StatelessWidget {
                       : 'Add ${entry.id} to favorites',
                   icon: Icon(
                     isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: isFavorite ? const Color(0xFFFFC94D) : muted,
+                    color: isFavorite ? AppTheme.yellow : muted,
                   ),
                   onPressed: onToggleFavorite,
                 ),

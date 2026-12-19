@@ -112,38 +112,9 @@ class SceneComposer {
 
   static Scene compose(Molecule molecule, ViewOptions options) {
     final out = SceneBuilder();
-    final chainIndex = <String, int>{};
-    for (final c in molecule.chains) {
-      chainIndex.putIfAbsent(c.id, () => chainIndex.length);
-    }
-    final chainLength = <Residue, int>{
-      for (final c in molecule.chains)
-        for (final r in c.residues) r: c.residues.length,
-    };
-    Color chainColor(String id) =>
-        _chainColors[(chainIndex[id] ?? 0) % _chainColors.length];
-
-    Color residueColor(Residue r) {
-      switch (options.colorMode) {
-        case ColorMode.secondaryStructure:
-          if (r.kind == ResidueKind.nucleic) return nucleicColor;
-          return switch (r.secondaryStructure) {
-            SecondaryStructure.helix => helixColor,
-            SecondaryStructure.sheet => sheetColor,
-            SecondaryStructure.coil => coilColor,
-          };
-        case ColorMode.rainbow:
-          final length = chainLength[r] ?? 1;
-          final f = length < 2 ? 0.0 : r.indexInChain / (length - 1);
-          // Blue (N-terminus) to red (C-terminus), in 24 steps so the
-          // sprite atlas stays small.
-          final step = (f * 23).round() / 23;
-          return HSVColor.fromAHSV(1, 240 * (1 - step), 0.65, 1).toColor();
-        case ColorMode.chain:
-        case ColorMode.element:
-          return chainColor(r.chainId);
-      }
-    }
+    final palette = ResiduePalette(molecule, options.colorMode);
+    Color chainColor(String id) => palette.chain(id);
+    Color residueColor(Residue r) => palette.residue(r);
 
     Color atomColor(Atom a, {Color? carbon, bool byElement = false}) {
       final r = a.residue;
@@ -368,5 +339,48 @@ class SceneComposer {
       radius = math.max(radius, a.position.distanceTo(center));
     }
     return (center, radius + pocketRadius + 2);
+  }
+}
+
+/// Residue and chain colors for a [ColorMode], shared by the 3D scene and
+/// the sequence bar so both always agree.
+class ResiduePalette {
+  final ColorMode mode;
+  final Map<String, int> _chainIndex = {};
+  final Map<Residue, int> _chainLength = {};
+
+  ResiduePalette(Molecule molecule, this.mode) {
+    for (final c in molecule.chains) {
+      _chainIndex.putIfAbsent(c.id, () => _chainIndex.length);
+      for (final r in c.residues) {
+        _chainLength[r] = c.residues.length;
+      }
+    }
+  }
+
+  Color chain(String id) =>
+      SceneComposer._chainColors[(_chainIndex[id] ?? 0) %
+          SceneComposer._chainColors.length];
+
+  Color residue(Residue r) {
+    switch (mode) {
+      case ColorMode.secondaryStructure:
+        if (r.kind == ResidueKind.nucleic) return SceneComposer.nucleicColor;
+        return switch (r.secondaryStructure) {
+          SecondaryStructure.helix => SceneComposer.helixColor,
+          SecondaryStructure.sheet => SceneComposer.sheetColor,
+          SecondaryStructure.coil => SceneComposer.coilColor,
+        };
+      case ColorMode.rainbow:
+        final length = _chainLength[r] ?? 1;
+        final f = length < 2 ? 0.0 : r.indexInChain / (length - 1);
+        // Blue (N-terminus) to red (C-terminus), in 24 steps so the
+        // sprite atlas stays small.
+        final step = (f * 23).round() / 23;
+        return HSVColor.fromAHSV(1, 240 * (1 - step), 0.65, 1).toColor();
+      case ColorMode.chain:
+      case ColorMode.element:
+        return chain(r.chainId);
+    }
   }
 }

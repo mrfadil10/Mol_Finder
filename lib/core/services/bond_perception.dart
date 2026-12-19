@@ -63,11 +63,17 @@ class BondPerception {
   }
 
   /// Skips pairs that are close but never covalently bonded in a model:
-  /// hydrogens only bond within their own residue, and alternate
+  /// hydrogens only bond within their own residue, two oxygens are
+  /// never bonded (peroxides are vanishingly rare in the PDB, while the
+  /// two oxygens of a carboxylate or phosphate in an old, imprecise
+  /// model can sit close enough to look bonded), and alternate
   /// conformations were already dropped by the parser.
   static bool _mayBond(Atom a, Atom b) {
     if ((a.isHydrogen || b.isHydrogen) && a.residue != b.residue) return false;
     if (a.isHydrogen && b.isHydrogen) return false;
+    if (a.symbol.toUpperCase() == 'O' && b.symbol.toUpperCase() == 'O') {
+      return false;
+    }
     return true;
   }
 }

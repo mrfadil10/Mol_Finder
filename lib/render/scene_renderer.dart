@@ -1,3 +1,5 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -371,7 +373,7 @@ class SceneRenderer {
       Offset(p.sx, p.sy),
       radius * p.scale + 4,
       Paint()
-        ..color = const Color(0xFF00FFF5)
+        ..color = AppTheme.green
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5,
     );

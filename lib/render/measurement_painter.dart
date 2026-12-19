@@ -1,3 +1,5 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/painting.dart';
@@ -14,8 +16,8 @@ import 'projection.dart';
 class MeasurementPainter {
   MeasurementPainter._();
 
-  static const current = Color(0xFF00FFF5);
-  static const kept = Color(0xFFFFC94D);
+  static const current = AppTheme.green;
+  static const kept = AppTheme.yellow;
 
   static void paint(
     Canvas canvas,
@@ -59,7 +61,7 @@ class MeasurementPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
-      _label(
+      label(
         canvas,
         p + const Offset(13, -13),
         '${i + 1}',
@@ -86,7 +88,7 @@ class MeasurementPainter {
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i + 1 < pts.length; i++) {
-      _dashed(canvas, pts[i], pts[i + 1], line);
+      dashed(canvas, pts[i], pts[i + 1], line);
     }
 
     // Distance: middle of the line. Angle: at the vertex. Torsion: middle
@@ -96,10 +98,10 @@ class MeasurementPainter {
       3 => pts[1] + const Offset(0, -18),
       _ => (pts[1] + pts[2]) / 2,
     };
-    _label(canvas, anchor, value, color, placed: placed);
+    label(canvas, anchor, value, color, placed: placed);
   }
 
-  static void _dashed(Canvas canvas, Offset a, Offset b, Paint paint) {
+  static void dashed(Canvas canvas, Offset a, Offset b, Paint paint) {
     const dash = 6.0, gap = 4.0;
     final length = (b - a).distance;
     if (length < 1) return;
@@ -113,7 +115,7 @@ class MeasurementPainter {
     }
   }
 
-  static void _label(
+  static void label(
     Canvas canvas,
     Offset center,
     String text,
@@ -125,7 +127,7 @@ class MeasurementPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
-          color: const Color(0xFF0F141C),
+          color: AppTheme.background,
           fontSize: small ? 11 : 13,
           fontWeight: FontWeight.w700,
         ),

@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
+import '../../core/navigation/deep_link.dart';
 import '../../core/services/share_service.dart';
 import '../../models/molecule.dart';
 import '../../models/residue.dart';
@@ -14,6 +17,7 @@ import 'viewer_controller.dart';
 import 'widgets/composition_sheet.dart';
 import 'widgets/measurement_card.dart';
 import 'widgets/selection_card.dart';
+import 'widgets/sequence_bar.dart';
 import 'widgets/stats_overlay.dart';
 import 'widgets/view_controls.dart';
 
@@ -21,7 +25,23 @@ import 'widgets/view_controls.dart';
 class MoleculeViewer extends StatefulWidget {
   final Molecule molecule;
 
-  const MoleculeViewer({super.key, required this.molecule});
+  /// How to show it at first, e.g. from a shared link.
+  final ViewOptions? initialOptions;
+
+  const MoleculeViewer({
+    super.key,
+    required this.molecule,
+    this.initialOptions,
+  });
+
+  /// A route named after the view's link, so the browser's address bar
+  /// shows it.
+  static Route<void> route(Molecule molecule) => MaterialPageRoute<void>(
+    settings: RouteSettings(
+      name: DeepLink.fromView(molecule, ViewOptions.defaultsFor(molecule)).path,
+    ),
+    builder: (_) => MoleculeViewer(molecule: molecule),
+  );
 
   @override
   State<MoleculeViewer> createState() => _MoleculeViewerState();
@@ -58,7 +78,22 @@ class _MoleculeViewerState extends State<MoleculeViewer>
   @override
   void initState() {
     super.initState();
-    _controller = ViewerController(widget.molecule)..addListener(_onChange);
+    _controller = ViewerController(widget.molecule);
+    // Applied before listening: a change notification now would rebuild
+    // this widget while it is first being built.
+    final initial = widget.initialOptions;
+    if (initial != null) {
+      _controller.options = initial;
+      final ligand = initial.focusLigand;
+      if (ligand != null) {
+        final (center, radius) = SceneComposer.focusFrame(ligand);
+        _controller.camera
+          ..target = center
+          ..distance = math.max(12.0, radius * 2.8);
+      }
+    }
+    _controller.addListener(_onChange);
+    _lastPath = _link.path;
     _motion = createTicker(_onMotionTick);
     _flight =
         AnimationController(
@@ -78,8 +113,30 @@ class _MoleculeViewerState extends State<MoleculeViewer>
 
   /// Rebuilds the page (not just the canvas) for changes the controls or
   /// cards show.
+  DeepLink get _link => DeepLink.fromView(widget.molecule, _controller.options);
+  String _lastPath = '';
+
   void _onChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // Keep the browser's address bar on the current view, so copying the
+    // URL shares it. Replaces the entry: style changes are not history.
+    final path = _link.path;
+    if (kIsWeb && path != _lastPath) {
+      SystemNavigator.routeInformationUpdated(
+        uri: Uri.parse(path),
+        replace: true,
+      );
+    }
+    _lastPath = path;
+  }
+
+  Future<void> _copyLink() async {
+    final url = _link.toUrl();
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Link copied: $url')));
   }
 
   /// Keeps the molecule turning after a flick, and spins it slowly when
@@ -203,6 +260,21 @@ class _MoleculeViewerState extends State<MoleculeViewer>
     _controller.select(pick);
   }
 
+  late final bool _hasSequence = SequenceBar.chainsOf(widget.molecule)
+      .isNotEmpty;
+  bool _showSequence = true;
+
+  /// From the sequence bar: select the residue and fly to it, close enough
+  /// to see it with its neighbors. Tapping it again clears the selection.
+  void _selectResidue(Residue residue) {
+    if (identical(residue, _controller.selectedResidue)) {
+      _controller.selectResidue(null);
+      return;
+    }
+    _controller.selectResidue(residue);
+    _flyTo(residue.center, 8);
+  }
+
   void _resetCamera() {
     _controller.select(null);
     final options = _controller.options;
@@ -230,6 +302,7 @@ class _MoleculeViewerState extends State<MoleculeViewer>
         () => ShareService.captureAndShare(
           _boundaryKey,
           molecule: widget.molecule,
+          link: _link.toUrl(),
           sharePositionOrigin: origin,
         ),
       );
@@ -299,6 +372,10 @@ class _MoleculeViewerState extends State<MoleculeViewer>
                 context,
                 widget.molecule,
               ),
+              _MenuItem.copyLink => _copyLink(),
+              _MenuItem.sequence => setState(
+                () => _showSequence = !_showSequence,
+              ),
               _MenuItem.autoRotate => _toggleAutoRotate(),
               _MenuItem.performance => setState(() => _showStats = !_showStats),
             },
@@ -310,6 +387,19 @@ class _MoleculeViewerState extends State<MoleculeViewer>
                   title: Text('Composition'),
                 ),
               ),
+              const PopupMenuItem(
+                value: _MenuItem.copyLink,
+                child: ListTile(
+                  leading: Icon(Icons.link),
+                  title: Text('Copy link'),
+                ),
+              ),
+              if (_hasSequence)
+                CheckedPopupMenuItem(
+                  value: _MenuItem.sequence,
+                  checked: _showSequence,
+                  child: const Text('Sequence'),
+                ),
               CheckedPopupMenuItem(
                 value: _MenuItem.autoRotate,
                 checked: _autoRotate,
@@ -344,29 +434,39 @@ class _MoleculeViewerState extends State<MoleculeViewer>
           ),
           if (!_controller.isReady)
             const Center(child: CircularProgressIndicator()),
-          if (_controller.measuring)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: MeasurementCard(controller: _controller),
-            )
-          else if (_controller.selectedAtom != null ||
-              _controller.selectedResidue != null)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SelectionCard(
-                atom: _controller.selectedAtom,
-                residue: _controller.selectedResidue,
-                onDismiss: () => _controller.select(null),
-              ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_showSequence && _hasSequence)
+                  SequenceBar(
+                    controller: _controller,
+                    onResidueTap: _selectResidue,
+                  ),
+                if (_controller.measuring)
+                  MeasurementCard(controller: _controller)
+                else if (_controller.selectedAtom != null ||
+                    _controller.selectedResidue != null)
+                  SelectionCard(
+                    atom: _controller.selectedAtom,
+                    residue: _controller.selectedResidue,
+                    onDismiss: () => _controller.select(null),
+                  ),
+              ],
             ),
+          ),
           if (_showStats)
             Positioned(
               right: 12,
-              bottom: 12 + ViewControls.estimatedHeight(molecule),
+              bottom:
+                  12 +
+                  ViewControls.estimatedHeight(
+                    molecule,
+                    focused: _controller.options.focusLigand != null,
+                  ),
               child: StatsOverlay(controller: _controller),
             ),
           Positioned(
@@ -384,4 +484,4 @@ class _MoleculeViewerState extends State<MoleculeViewer>
   }
 }
 
-enum _MenuItem { composition, autoRotate, performance }
+enum _MenuItem { composition, copyLink, sequence, autoRotate, performance }

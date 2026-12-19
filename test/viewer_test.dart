@@ -208,4 +208,33 @@ void main() {
     await tester.scrollUntilVisible(find.text('MK1'), 200, scrollable: list);
     expect(find.text('Water'), findsWidgets);
   });
+
+  testWidgets('focusing a ligand shows its interactions', (tester) async {
+    await pumpViewer(tester);
+    final controller = controllerOf(tester);
+    expect(find.textContaining('interactions'), findsNothing);
+
+    await tester.tap(find.text('MK1 B902'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.interactions, isNotEmpty);
+    final n = controller.interactions.length;
+    expect(find.text('$n interactions'), findsOneWidget);
+
+    await tester.tap(find.textContaining('H-bond'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('MK1 B902 · interactions'), findsOneWidget);
+    expect(find.textContaining('B/ASP25'), findsWidgets);
+    await tester.tapAt(const Offset(10, 10)); // close the sheet
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('$n interactions'));
+    await tester.pump();
+    expect(controller.showInteractions, isFalse);
+
+    await tester.tap(find.text('MK1 B902'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.interactions, isEmpty);
+  });
 }

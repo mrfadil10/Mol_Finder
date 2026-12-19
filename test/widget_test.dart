@@ -189,6 +189,17 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('the login screen fits a narrow phone', (tester) async {
+      // 360 px wide: most small Android phones. Overflows fail the test.
+      tester.view.physicalSize = const Size(1080, 2220);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await launchToLogin(tester);
+      await tester.tap(find.text('Create Account'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('visitors can continue as guest', (WidgetTester tester) async {
       await launchToLogin(tester);
       expect(find.textContaining('Biometrics'), findsNothing);

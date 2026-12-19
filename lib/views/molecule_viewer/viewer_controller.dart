@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/services/interaction_finder.dart';
 import '../../models/atom.dart';
+import '../../models/interaction.dart';
 import '../../models/measurement.dart';
 import '../../models/molecule.dart';
 import '../../models/residue.dart';
 import '../../render/camera.dart';
+import '../../render/interaction_painter.dart';
 import '../../render/measurement_painter.dart';
 import '../../render/scene.dart';
 import '../../render/scene_composer.dart';
@@ -41,6 +44,17 @@ class ViewerController extends ChangeNotifier {
   String? _atlasKey;
   int _atlasRequest = 0;
   bool _disposed = false;
+
+  /// Contacts between the focused ligand and its pocket; empty when no
+  /// ligand is focused.
+  List<Interaction> interactions = const [];
+  Residue? _interactionsFor;
+  bool showInteractions = true;
+
+  set interactionsVisible(bool value) {
+    showInteractions = value;
+    notifyListeners();
+  }
 
   /// Measure mode: taps pick atoms instead of showing their details.
   bool measuring = false;
@@ -93,6 +107,13 @@ class ViewerController extends ChangeNotifier {
   }
 
   void _rebuild() {
+    final ligand = _options.focusLigand;
+    if (!identical(ligand, _interactionsFor)) {
+      _interactionsFor = ligand;
+      interactions = ligand == null
+          ? const []
+          : InteractionFinder.find(molecule, ligand);
+    }
     final scene = SceneComposer.compose(molecule, _options);
     _scene = scene;
     _renderer = SceneRenderer(scene);
@@ -118,6 +139,13 @@ class ViewerController extends ChangeNotifier {
 
   /// Redraw after the camera changed.
   void repaint() => frames.value++;
+
+  /// Selects a whole residue (from the sequence bar).
+  void selectResidue(Residue? residue) {
+    selectedAtom = null;
+    selectedResidue = residue;
+    notifyListeners();
+  }
 
   void select(PickResult? pick) {
     if (pick == null ||
@@ -177,6 +205,9 @@ class ViewerController extends ChangeNotifier {
 
   void paint(Canvas canvas, Size size) {
     _paintScene(canvas, size);
+    if (showInteractions && interactions.isNotEmpty) {
+      InteractionPainter.paint(canvas, size, camera, interactions);
+    }
     if (picks.isNotEmpty || pinned.isNotEmpty) {
       MeasurementPainter.paint(
         canvas,

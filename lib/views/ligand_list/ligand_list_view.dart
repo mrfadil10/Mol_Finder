@@ -31,9 +31,7 @@ class _LigandListViewState extends State<LigandListView> {
     if (!mounted) return;
 
     if (molecule != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => MoleculeViewer(molecule: molecule)),
-      );
+      Navigator.of(context).push(MoleculeViewer.route(molecule));
     } else {
       final errorMsg = provider.errorMessage ?? 'Failed to load ligand data.';
       showDialog(

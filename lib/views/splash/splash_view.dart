@@ -1,3 +1,5 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -45,7 +47,7 @@ class _SplashViewState extends State<SplashView>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E14),
+      backgroundColor: AppTheme.background,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -75,7 +77,7 @@ class _SplashViewState extends State<SplashView>
               '3D Molecular Visualization & RCSB Browser',
               style: TextStyle(
                 fontSize: 14,
-                color: Color(0xFF00ADB5),
+                color: AppTheme.yellow,
                 letterSpacing: 0.5,
               ),
             ),
@@ -84,8 +86,8 @@ class _SplashViewState extends State<SplashView>
             SizedBox(
               width: size.width * 0.45,
               child: const LinearProgressIndicator(
-                backgroundColor: Color(0xFF1E2836),
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00ADB5)),
+                backgroundColor: AppTheme.border,
+                valueColor: AlwaysStoppedAnimation<Color>(AppTheme.yellow),
                 minHeight: 3,
               ),
             ),
@@ -113,11 +115,7 @@ class _SplashOrbPainter extends CustomPainter {
 
     // Glowing core
     final coreGradient = RadialGradient(
-      colors: [
-        const Color(0xFF00FFF5),
-        const Color(0xFF00ADB5),
-        Colors.transparent,
-      ],
+      colors: [AppTheme.green, AppTheme.yellow, Colors.transparent],
       stops: const [0.0, 0.5, 1.0],
     );
 
@@ -129,7 +127,7 @@ class _SplashOrbPainter extends CustomPainter {
 
     // Orbital ring 1
     final ringPaint1 = Paint()
-      ..color = const Color(0xFF00ADB5).withValues(alpha: 0.6)
+      ..color = AppTheme.yellow.withValues(alpha: 0.6)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
 
@@ -145,7 +143,7 @@ class _SplashOrbPainter extends CustomPainter {
       ringPaint1,
     );
     // Electron 1
-    final electronPaint1 = Paint()..color = const Color(0xFF00FFF5);
+    final electronPaint1 = Paint()..color = AppTheme.green;
     final e1X = radius * 1.1 * math.cos(progress * 2 * math.pi);
     final e1Y = radius * 0.45 * math.sin(progress * 2 * math.pi);
     canvas.drawCircle(Offset(e1X, e1Y), 5.0, electronPaint1);

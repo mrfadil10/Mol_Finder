@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../models/interaction.dart';
 import '../../../models/molecule.dart';
 import '../../../models/residue.dart';
+import '../../../render/interaction_painter.dart';
 import '../../../render/scene_composer.dart';
 import '../viewer_controller.dart';
+import 'interactions_sheet.dart';
 
 /// Bottom panel: display style, colors, water, and the bound ligands to
 /// zoom in on.
@@ -21,9 +24,9 @@ class ViewControls extends StatelessWidget {
   static bool _hasHydrogens(Molecule m) => m.atoms.any((a) => a.isHydrogen);
 
   /// Room the panel takes, so overlays can sit above it.
-  static double estimatedHeight(Molecule m) {
+  static double estimatedHeight(Molecule m, {bool focused = false}) {
     if (!_isStructure(m)) return _hasHydrogens(m) ? 108 : 64;
-    return m.ligands.isEmpty ? 112 : 156;
+    return m.ligands.isEmpty ? 112 : (focused ? 200 : 156);
   }
 
   @override
@@ -124,9 +127,55 @@ class ViewControls extends StatelessWidget {
                   ),
                 ),
               ],
+              if (options.focusLigand case final ligand?) ...[
+                const SizedBox(height: 6),
+                _interactionsRow(context, ligand),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _interactionsRow(BuildContext context, Residue ligand) {
+    final found = controller.interactions;
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          FilterChip(
+            label: Text(
+              found.isEmpty
+                  ? 'No interactions'
+                  : '${found.length} interactions',
+            ),
+            visualDensity: VisualDensity.compact,
+            selected: controller.showInteractions && found.isNotEmpty,
+            onSelected: found.isEmpty
+                ? null
+                : (v) => controller.interactionsVisible = v,
+          ),
+          for (final type in InteractionType.values)
+            if (found.any((i) => i.type == type))
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: ActionChip(
+                  avatar: CircleAvatar(
+                    backgroundColor: InteractionPainter.colors[type],
+                    radius: 6,
+                  ),
+                  label: Text(
+                    '${found.where((i) => i.type == type).length} '
+                    '${type.shortLabel}',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      InteractionsSheet.show(context, ligand, found),
+                ),
+              ),
+        ],
       ),
     );
   }

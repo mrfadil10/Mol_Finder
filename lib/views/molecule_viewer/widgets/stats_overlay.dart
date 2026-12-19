@@ -1,3 +1,5 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
+
 import 'dart:async';
 import 'dart:ui';
 
@@ -95,7 +97,7 @@ class _StatsOverlayState extends State<StatsOverlay> {
                 isDense: true,
                 dropdownColor: Colors.grey.shade900,
                 underline: const SizedBox.shrink(),
-                style: const TextStyle(fontSize: 12, color: Color(0xFF00FFF5)),
+                style: const TextStyle(fontSize: 12, color: AppTheme.green),
                 items: [
                   for (final m in RendererMode.values)
                     DropdownMenuItem(value: m, child: Text(m.label)),

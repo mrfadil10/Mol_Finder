@@ -1,3 +1,4 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../../models/atom.dart';
@@ -35,7 +36,7 @@ class SelectionCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final r = residue ?? atom?.residue;
-    final accent = atom?.cpkColor ?? const Color(0xFF00ADB5);
+    final accent = atom?.cpkColor ?? AppTheme.yellow;
     final badge = atom?.symbol ?? r?.name ?? '?';
 
     final lines = <String>[];

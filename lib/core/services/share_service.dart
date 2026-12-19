@@ -12,6 +12,7 @@ class ShareService {
   static Future<bool> captureAndShare(
     GlobalKey boundaryKey, {
     required Molecule molecule,
+    String? link,
     Rect? sharePositionOrigin,
   }) async {
     try {
@@ -40,6 +41,7 @@ class ShareService {
           'Name: $nameStr\n'
           '${molecule.formula.isNotEmpty ? 'Formula: $formulaStr\n' : ''}'
           'Atoms: ${molecule.atoms.length} | Bonds: ${molecule.bonds.length}\n'
+          '${link == null ? '' : 'Open this view: $link\n'}'
           'Visualized via RCSB Protein Data Bank';
 
       await SharePlus.instance.share(

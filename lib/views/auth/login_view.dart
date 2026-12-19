@@ -1,7 +1,9 @@
+import 'package:swifty_protein/core/constants/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/deep_link_provider.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -149,14 +151,14 @@ class _LoginViewState extends State<LoginView> {
                     height: 80,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF00ADB5), Color(0xFF00FFF5)],
+                        colors: [AppTheme.yellow, AppTheme.green],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF00ADB5).withValues(alpha: 0.4),
+                          color: AppTheme.yellow.withValues(alpha: 0.4),
                           blurRadius: 16,
                           spreadRadius: 2,
                         ),
@@ -165,7 +167,7 @@ class _LoginViewState extends State<LoginView> {
                     child: const Icon(
                       Icons.biotech,
                       size: 46,
-                      color: Color(0xFF0F141C),
+                      color: AppTheme.background,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -191,9 +193,12 @@ class _LoginViewState extends State<LoginView> {
                   ),
                   const SizedBox(height: 32),
 
-                  // Mode Switcher (Sign In vs Register)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // Mode Switcher (Sign In vs Register). A Wrap, not a
+                  // Row: on narrow phones the two chips and the selected
+                  // one's check mark do not fit on one line.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    runSpacing: 8,
                     children: [
                       ChoiceChip(
                         label: const Text('Sign In'),
@@ -308,7 +313,7 @@ class _LoginViewState extends State<LoginView> {
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              color: Colors.white,
+                              color: AppTheme.yellow,
                             ),
                           )
                         : Text(_isRegisterMode ? 'Create Account' : 'Sign In'),
@@ -325,20 +330,23 @@ class _LoginViewState extends State<LoginView> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         side: const BorderSide(
-                          color: Color(0xFF00ADB5),
+                          color: AppTheme.yellow,
                           width: 1.5,
                         ),
                       ),
                       icon: const Icon(
                         Icons.visibility_outlined,
-                        color: Color(0xFF00ADB5),
+                        color: AppTheme.yellow,
                       ),
-                      label: const Text(
-                        'Try as guest',
+                      label: Text(
+                        switch (context.watch<DeepLinkProvider?>()?.pending) {
+                          final link? => 'Open ${link.id} as guest',
+                          null => 'Try as guest',
+                        },
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF00ADB5),
+                          color: AppTheme.yellow,
                         ),
                       ),
                       onPressed: _isLoading ? null : auth.continueAsGuest,
@@ -383,13 +391,13 @@ class _LoginViewState extends State<LoginView> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           side: const BorderSide(
-                            color: Color(0xFF00ADB5),
+                            color: AppTheme.yellow,
                             width: 1.5,
                           ),
                         ),
                         icon: const Icon(
                           Icons.fingerprint,
-                          color: Color(0xFF00ADB5),
+                          color: AppTheme.yellow,
                           size: 26,
                         ),
                         label: const Text(
@@ -397,7 +405,7 @@ class _LoginViewState extends State<LoginView> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF00ADB5),
+                            color: AppTheme.yellow,
                           ),
                         ),
                         onPressed: _isLoading ? null : _handleBiometrics,
