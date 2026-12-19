@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:swifty_protein/core/services/auth_service.dart';
 import 'package:swifty_protein/core/services/pbkdf2.dart';
@@ -12,6 +13,7 @@ void main() {
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
     // Fake-async widget tests cannot wait on another isolate.
     AuthService.deriveKey = (p, s, i, l) async => pbkdf2Sha256(p, s, i, l);
     AuthProvider.isWeb = false;

@@ -125,12 +125,9 @@ class SpriteAtlas {
             colors: [Color(0xFFFFFFFF), Color(0xFFBDBDBD), Color(0xFF4A4A4A)],
             stops: [0.1, 0.45, 1.0],
           ).createShader(inner);
-        canvas.drawRect(
-          Rect.fromLTRB(rect.left, inner.top, rect.right, inner.bottom),
-          paint,
-        );
+        canvas.drawRect(inner, paint);
       default:
-        canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFFFF));
+        canvas.drawRect(inner, Paint()..color = const Color(0xFFFFFFFF));
     }
   }
 }

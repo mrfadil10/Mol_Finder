@@ -14,6 +14,7 @@ import 'scene.dart';
 enum Representation {
   cartoon('Cartoon'),
   ballAndStick('Ball & stick'),
+  sticks('Sticks'),
   spacefill('Spacefill');
 
   final String label;
@@ -35,6 +36,7 @@ class ViewOptions {
   final Representation representation;
   final ColorMode colorMode;
   final bool showWater;
+  final bool showHydrogens;
 
   /// A ligand to zoom in on: its binding-pocket residues are drawn as
   /// sticks around it.
@@ -44,6 +46,7 @@ class ViewOptions {
     this.representation = Representation.cartoon,
     this.colorMode = ColorMode.chain,
     this.showWater = false,
+    this.showHydrogens = true,
     this.focusLigand,
   });
 
@@ -51,12 +54,14 @@ class ViewOptions {
     Representation? representation,
     ColorMode? colorMode,
     bool? showWater,
+    bool? showHydrogens,
     Residue? Function()? focusLigand,
   }) {
     return ViewOptions(
       representation: representation ?? this.representation,
       colorMode: colorMode ?? this.colorMode,
       showWater: showWater ?? this.showWater,
+      showHydrogens: showHydrogens ?? this.showHydrogens,
       focusLigand: focusLigand != null ? focusLigand() : this.focusLigand,
     );
   }
@@ -65,7 +70,11 @@ class ViewOptions {
   static List<Representation> representationsFor(Molecule molecule) =>
       molecule.kind == MoleculeKind.structure && molecule.chains.isNotEmpty
       ? Representation.values
-      : const [Representation.ballAndStick, Representation.spacefill];
+      : const [
+          Representation.ballAndStick,
+          Representation.sticks,
+          Representation.spacefill,
+        ];
 
   static ViewOptions defaultsFor(Molecule molecule) =>
       molecule.kind == MoleculeKind.structure && molecule.chains.isNotEmpty
@@ -150,7 +159,18 @@ class SceneComposer {
     }
 
     bool visible(Atom a) =>
-        options.showWater || a.residue?.kind != ResidueKind.water;
+        (options.showWater || a.residue?.kind != ResidueKind.water) &&
+        (options.showHydrogens || !a.isHydrogen);
+
+    // Only dictionary ligands record bond orders; bonds found from
+    // distances in full entries are all drawn single.
+    final neighbors = <Atom, List<Atom>>{};
+    if (molecule.kind == MoleculeKind.ligand) {
+      for (final b in molecule.bonds) {
+        neighbors.putIfAbsent(b.atom1, () => []).add(b.atom2);
+        neighbors.putIfAbsent(b.atom2, () => []).add(b.atom1);
+      }
+    }
 
     void addBallsAndSticks(
       Iterable<Atom> atoms,
@@ -165,9 +185,26 @@ class SceneComposer {
         out.addSphere(a, fixedRadius ?? a.vdwRadius * atomScale, color(a));
       }
       for (final b in bonds) {
-        final mid = (b.atom1.position + b.atom2.position)..scale(0.5);
-        out.addCylinder(b.atom1.position, mid, bondRadius, color(b.atom1));
-        out.addCylinder(mid, b.atom2.position, bondRadius, color(b.atom2));
+        final a1 = b.atom1.position, a2 = b.atom2.position;
+        final mid = (a1 + a2)..scale(0.5);
+        final lines = neighbors.isEmpty ? 1 : b.order.numericValue.clamp(1, 3);
+        if (lines == 1) {
+          out.addCylinder(a1, mid, bondRadius, color(b.atom1));
+          out.addCylinder(mid, a2, bondRadius, color(b.atom2));
+          continue;
+        }
+        // Double and triple bonds: thinner parallel cylinders, spread in
+        // the plane of a neighboring atom so they lie flat in rings.
+        final side = _bondSide(b, neighbors) * bondRadius;
+        final radius = bondRadius * (lines == 2 ? 0.55 : 0.42);
+        final offsets = lines == 2
+            ? const [-0.85, 0.85]
+            : const [-1.2, 0.0, 1.2];
+        for (final k in offsets) {
+          final o = side * k;
+          out.addCylinder(a1 + o, mid + o, radius, color(b.atom1));
+          out.addCylinder(mid + o, a2 + o, radius, color(b.atom2));
+        }
       }
     }
 
@@ -184,8 +221,23 @@ class SceneComposer {
           molecule.bonds.where(
             (b) => atoms.contains(b.atom1) && atoms.contains(b.atom2),
           ),
-          atomScale: molecule.kind == MoleculeKind.ligand ? 0.38 : ballScale,
+          atomScale: molecule.kind == MoleculeKind.ligand ? 0.3 : ballScale,
           bondRadius: molecule.kind == MoleculeKind.ligand ? 0.2 : bondRadius,
+        );
+
+      case Representation.sticks:
+        final atoms = molecule.atoms.where(visible).toSet();
+        final radius = molecule.kind == MoleculeKind.ligand
+            ? 0.22
+            : stickRadius;
+        addBallsAndSticks(
+          atoms,
+          molecule.bonds.where(
+            (b) => atoms.contains(b.atom1) && atoms.contains(b.atom2),
+          ),
+          atomScale: 0,
+          bondRadius: radius,
+          fixedRadius: radius, // round joints, no balls
         );
 
       case Representation.cartoon:
@@ -217,7 +269,9 @@ class SceneComposer {
         };
         final pocket = _pocket(molecule, options.focusLigand);
         final pocketAtoms = {for (final r in pocket) ...r.atoms};
-        shown.addAll(pocketAtoms);
+        shown
+          ..addAll(pocketAtoms)
+          ..removeWhere((a) => !visible(a));
         final bonds = molecule.bonds.where(
           (b) => shown.contains(b.atom1) && shown.contains(b.atom2),
         );
@@ -253,6 +307,25 @@ class SceneComposer {
       center: molecule.centerOfMass,
       radius: molecule.boundingRadius,
     );
+  }
+
+  /// Unit vector perpendicular to [bond], in the plane of a neighbor of
+  /// either atom when there is one.
+  static Vector3 _bondSide(Bond bond, Map<Atom, List<Atom>> neighbors) {
+    final axis = (bond.atom2.position - bond.atom1.position)..normalize();
+    for (final (atom, other) in [
+      (bond.atom1, bond.atom2),
+      (bond.atom2, bond.atom1),
+    ]) {
+      for (final n in neighbors[atom] ?? const <Atom>[]) {
+        if (identical(n, other)) continue;
+        final toNeighbor = n.position - atom.position;
+        final side = toNeighbor - axis * toNeighbor.dot(axis);
+        if (side.length2 > 1e-6) return side..normalize();
+      }
+    }
+    final helper = axis.x.abs() < 0.9 ? Vector3(1, 0, 0) : Vector3(0, 1, 0);
+    return axis.cross(helper)..normalize();
   }
 
   /// Polymer residues with an atom within [pocketRadius] of [ligand].

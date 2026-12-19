@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
@@ -10,6 +11,8 @@ import '../../models/residue.dart';
 import '../../providers/auth_provider.dart';
 import '../../render/scene_composer.dart';
 import 'viewer_controller.dart';
+import 'widgets/composition_sheet.dart';
+import 'widgets/measurement_card.dart';
 import 'widgets/selection_card.dart';
 import 'widgets/stats_overlay.dart';
 import 'widgets/view_controls.dart';
@@ -25,7 +28,20 @@ class MoleculeViewer extends StatefulWidget {
 }
 
 class _MoleculeViewerState extends State<MoleculeViewer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  /// Auto-rotate speed in screen pixels of drag per second.
+  static const double autoRotateSpeed = 40;
+
+  /// How quickly a flick slows down: velocity falls by e every 1/x s.
+  static const double inertiaDecay = 3.5;
+
+  late final Ticker _motion;
+  Duration _lastTick = Duration.zero;
+  Offset _velocity = Offset.zero;
+  bool _autoRotate = false;
+  bool _touching = false;
+  int _gesturePointers = 0;
+
   final GlobalKey _boundaryKey = GlobalKey();
   late final ViewerController _controller;
   late final AnimationController _flight;
@@ -43,6 +59,7 @@ class _MoleculeViewerState extends State<MoleculeViewer>
   void initState() {
     super.initState();
     _controller = ViewerController(widget.molecule)..addListener(_onChange);
+    _motion = createTicker(_onMotionTick);
     _flight =
         AnimationController(
           vsync: this,
@@ -65,8 +82,50 @@ class _MoleculeViewerState extends State<MoleculeViewer>
     if (mounted) setState(() {});
   }
 
+  /// Keeps the molecule turning after a flick, and spins it slowly when
+  /// auto-rotate is on. The ticker only runs while something is moving.
+  void _onMotionTick(Duration elapsed) {
+    final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    if (dt <= 0 || _touching) return;
+
+    var delta = Offset.zero;
+    if (_velocity.distanceSquared > 1) {
+      delta += _velocity * dt;
+      _velocity *= math.exp(-inertiaDecay * dt);
+      if (_velocity.distance < 8) _velocity = Offset.zero;
+    }
+    if (_autoRotate) delta += const Offset(autoRotateSpeed, 0) * dt;
+
+    if (delta != Offset.zero) {
+      _controller.camera.rotate(delta);
+      _controller.repaint();
+    }
+    if (!_autoRotate && _velocity == Offset.zero) _stopMotion();
+  }
+
+  void _startMotion() {
+    if (_motion.isActive) return;
+    _lastTick = Duration.zero;
+    _motion.start();
+  }
+
+  void _stopMotion() {
+    if (_motion.isActive) _motion.stop();
+  }
+
+  void _toggleAutoRotate() {
+    setState(() => _autoRotate = !_autoRotate);
+    if (_autoRotate) {
+      _startMotion();
+    } else if (_velocity == Offset.zero) {
+      _stopMotion();
+    }
+  }
+
   @override
   void dispose() {
+    _motion.dispose();
     _flight.dispose();
     _controller
       ..removeListener(_onChange)
@@ -98,6 +157,9 @@ class _MoleculeViewerState extends State<MoleculeViewer>
 
   void _onScaleStart(ScaleStartDetails details) {
     _flight.stop();
+    _touching = true;
+    _velocity = Offset.zero;
+    _gesturePointers = details.pointerCount;
     _lastScale = 1.0;
     _lastFocalPoint = details.focalPoint;
   }
@@ -105,6 +167,9 @@ class _MoleculeViewerState extends State<MoleculeViewer>
   void _onScaleUpdate(ScaleUpdateDetails details) {
     final camera = _controller.camera;
     final delta = details.focalPoint - _lastFocalPoint;
+    if (details.pointerCount > _gesturePointers) {
+      _gesturePointers = details.pointerCount;
+    }
     if (details.pointerCount == 1) {
       camera.rotate(delta); // the molecule follows the finger
     } else {
@@ -116,10 +181,26 @@ class _MoleculeViewerState extends State<MoleculeViewer>
     _controller.repaint();
   }
 
+  void _onScaleEnd(ScaleEndDetails details) {
+    _touching = false;
+    // Only one-finger drags (rotation) carry on; pinches and pans stop.
+    if (_gesturePointers == 1) {
+      _velocity = details.velocity.pixelsPerSecond;
+    }
+    if (_velocity != Offset.zero || _autoRotate) _startMotion();
+  }
+
   void _onTapUp(TapUpDetails details) {
     final box = _boundaryKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
-    _controller.select(_controller.hitTest(details.localPosition, box.size));
+    final pick = _controller.hitTest(details.localPosition, box.size);
+    if (_controller.measuring) {
+      // Measurements are between atoms; cartoon taps pick residues only.
+      final atom = pick?.atom;
+      if (atom != null) _controller.pickForMeasurement(atom);
+      return;
+    }
+    _controller.select(pick);
   }
 
   void _resetCamera() {
@@ -190,15 +271,15 @@ class _MoleculeViewerState extends State<MoleculeViewer>
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.straighten),
+            tooltip: _controller.measuring ? 'Done measuring' : 'Measure',
+            isSelected: _controller.measuring,
+            onPressed: () => _controller.setMeasuring(!_controller.measuring),
+          ),
+          IconButton(
             icon: const Icon(Icons.center_focus_strong),
             tooltip: 'Reset camera',
             onPressed: _resetCamera,
-          ),
-          IconButton(
-            icon: Icon(_showStats ? Icons.speed : Icons.speed_outlined),
-            tooltip: 'Performance',
-            isSelected: _showStats,
-            onPressed: () => setState(() => _showStats = !_showStats),
           ),
           IconButton(
             icon: _isSharing
@@ -211,6 +292,36 @@ class _MoleculeViewerState extends State<MoleculeViewer>
             tooltip: 'Share 3D view',
             onPressed: _isSharing ? null : _shareScreenshot,
           ),
+          PopupMenuButton<_MenuItem>(
+            tooltip: 'More',
+            onSelected: (item) => switch (item) {
+              _MenuItem.composition => CompositionSheet.show(
+                context,
+                widget.molecule,
+              ),
+              _MenuItem.autoRotate => _toggleAutoRotate(),
+              _MenuItem.performance => setState(() => _showStats = !_showStats),
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: _MenuItem.composition,
+                child: ListTile(
+                  leading: Icon(Icons.science_outlined),
+                  title: Text('Composition'),
+                ),
+              ),
+              CheckedPopupMenuItem(
+                value: _MenuItem.autoRotate,
+                checked: _autoRotate,
+                child: const Text('Auto-rotate'),
+              ),
+              CheckedPopupMenuItem(
+                value: _MenuItem.performance,
+                checked: _showStats,
+                child: const Text('Performance'),
+              ),
+            ],
+          ),
         ],
       ),
       body: Stack(
@@ -221,6 +332,7 @@ class _MoleculeViewerState extends State<MoleculeViewer>
               behavior: HitTestBehavior.opaque,
               onScaleStart: _onScaleStart,
               onScaleUpdate: _onScaleUpdate,
+              onScaleEnd: _onScaleEnd,
               onTapUp: _onTapUp,
               child: ColoredBox(
                 color: Theme.of(context).scaffoldBackgroundColor,
@@ -232,7 +344,14 @@ class _MoleculeViewerState extends State<MoleculeViewer>
           ),
           if (!_controller.isReady)
             const Center(child: CircularProgressIndicator()),
-          if (_controller.selectedAtom != null ||
+          if (_controller.measuring)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: MeasurementCard(controller: _controller),
+            )
+          else if (_controller.selectedAtom != null ||
               _controller.selectedResidue != null)
             Positioned(
               top: 0,
@@ -264,3 +383,5 @@ class _MoleculeViewerState extends State<MoleculeViewer>
     );
   }
 }
+
+enum _MenuItem { composition, autoRotate, performance }

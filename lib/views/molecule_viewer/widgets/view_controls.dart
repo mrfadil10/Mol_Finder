@@ -18,10 +18,13 @@ class ViewControls extends StatelessWidget {
   });
 
   static bool _isStructure(Molecule m) => m.kind == MoleculeKind.structure;
+  static bool _hasHydrogens(Molecule m) => m.atoms.any((a) => a.isHydrogen);
 
   /// Room the panel takes, so overlays can sit above it.
-  static double estimatedHeight(Molecule m) =>
-      !_isStructure(m) ? 64 : (m.ligands.isEmpty ? 112 : 156);
+  static double estimatedHeight(Molecule m) {
+    if (!_isStructure(m)) return _hasHydrogens(m) ? 108 : 64;
+    return m.ligands.isEmpty ? 112 : 156;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +54,10 @@ class ViewControls extends StatelessWidget {
                 onSelectionChanged: (s) => controller.options = options
                     .copyWith(representation: s.first),
               ),
+              if (!_isStructure(molecule) && _hasHydrogens(molecule)) ...[
+                const SizedBox(height: 6),
+                Row(children: [_hydrogenChip(options)]),
+              ],
               if (_isStructure(molecule)) ...[
                 const SizedBox(height: 6),
                 SingleChildScrollView(
@@ -77,6 +84,10 @@ class ViewControls extends StatelessWidget {
                         onSelected: (v) =>
                             controller.options = options.copyWith(showWater: v),
                       ),
+                      if (_hasHydrogens(molecule)) ...[
+                        const SizedBox(width: 6),
+                        _hydrogenChip(options),
+                      ],
                     ],
                   ),
                 ),
@@ -119,6 +130,13 @@ class ViewControls extends StatelessWidget {
       ),
     );
   }
+
+  Widget _hydrogenChip(ViewOptions options) => FilterChip(
+    label: const Text('Hydrogens'),
+    visualDensity: VisualDensity.compact,
+    selected: options.showHydrogens,
+    onSelected: (v) => controller.options = options.copyWith(showHydrogens: v),
+  );
 
   /// Ligands worth focusing on: drug-like molecules first, then
   /// single-atom ions, skipping very common crystallization additives.

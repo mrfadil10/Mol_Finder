@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../models/atom.dart';
+import '../../models/measurement.dart';
 import '../../models/molecule.dart';
 import '../../models/residue.dart';
 import '../../render/camera.dart';
+import '../../render/measurement_painter.dart';
 import '../../render/scene.dart';
 import '../../render/scene_composer.dart';
 import '../../render/scene_renderer.dart';
@@ -39,6 +41,18 @@ class ViewerController extends ChangeNotifier {
   String? _atlasKey;
   int _atlasRequest = 0;
   bool _disposed = false;
+
+  /// Measure mode: taps pick atoms instead of showing their details.
+  bool measuring = false;
+
+  /// Atoms picked for the measurement in progress (up to 4).
+  final List<Atom> picks = [];
+
+  /// Measurements the user kept; they stay drawn until removed.
+  final List<Measurement> pinned = [];
+
+  Measurement? get currentMeasurement =>
+      picks.length >= 2 ? Measurement(picks) : null;
 
   Atom? selectedAtom;
   Residue? selectedResidue;
@@ -118,10 +132,63 @@ class ViewerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setMeasuring(bool on) {
+    measuring = on;
+    picks.clear();
+    selectedAtom = null;
+    selectedResidue = null;
+    notifyListeners();
+  }
+
+  /// Adds [atom] to the measurement in progress. Tapping the last picked
+  /// atom again removes it; a fifth atom starts a new measurement.
+  void pickForMeasurement(Atom atom) {
+    if (picks.isNotEmpty && identical(picks.last, atom)) {
+      picks.removeLast();
+    } else {
+      if (picks.length == 4) picks.clear();
+      picks.add(atom);
+    }
+    notifyListeners();
+  }
+
+  /// Pins the measurement in progress and starts a new one.
+  void keepMeasurement() {
+    final m = currentMeasurement;
+    if (m == null) return;
+    pinned.add(m);
+    picks.clear();
+    notifyListeners();
+  }
+
+  void removeMeasurement(Measurement m) {
+    pinned.remove(m);
+    notifyListeners();
+  }
+
+  void clearMeasurements() {
+    pinned.clear();
+    picks.clear();
+    notifyListeners();
+  }
+
   PickResult? hitTest(Offset point, Size size) =>
       _renderer?.hitTest(point, size, camera);
 
   void paint(Canvas canvas, Size size) {
+    _paintScene(canvas, size);
+    if (picks.isNotEmpty || pinned.isNotEmpty) {
+      MeasurementPainter.paint(
+        canvas,
+        size,
+        camera,
+        picks: picks,
+        pinned: pinned,
+      );
+    }
+  }
+
+  void _paintScene(Canvas canvas, Size size) {
     final scene = _scene, atlas = _atlas, renderer = _renderer;
     if (scene == null || atlas == null || renderer == null) return;
 

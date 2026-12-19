@@ -6,7 +6,9 @@ class CpkColors {
 
   static const Map<String, Color> _colors = {
     'H': Color(0xFFFFFFFF), // White
-    'C': Color(0xFF333333), // Black / Dark Charcoal for contrast
+    'C': Color(
+      0xFF8E959E,
+    ), // Gray: CPK's black would vanish on the dark background
     'N': Color(0xFF2196F3), // Blue
     'O': Color(0xFFF44336), // Red
     'F': Color(0xFF90E0EF), // Pale Cyan / Green

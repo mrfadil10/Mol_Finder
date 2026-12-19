@@ -5,6 +5,8 @@
 //   mode 1: a white cylinder seen side-on (shading across its width), which
 //           the renderer tints per bond with vertex colors,
 //   mode 2: plain white, for ribbon triangles lit per vertex on the CPU.
+// Every cell keeps a transparent margin so mipmapped sampling never mixes
+// neighboring cells.
 // Output is premultiplied alpha.
 
 #include <flutter/runtime_effect.glsl>
@@ -44,8 +46,11 @@ void main() {
     vec3 color = uColor.rgb * (0.30 + 0.70 * diffuse) * rim + 0.45 * specular;
     fragColor = vec4(clamp(color, 0.0, 1.0) * alpha, alpha);
   } else if (uMode < 1.5) {
+    // Transparent margin on every side, so smaller mip levels never bleed
+    // this opaque band into neighboring cells.
     float y = p.y;
-    float alpha = 1.0 - smoothstep(1.0 - 1.5 * pixel, 1.0, abs(y));
+    float alpha = (1.0 - smoothstep(1.0 - 1.5 * pixel, 1.0, abs(y))) *
+        step(uMargin, local.x) * step(local.x, uSize - uMargin);
     vec3 n = vec3(0.0, y, sqrt(max(0.0, 1.0 - y * y)));
     float diffuse = max(dot(n, light), 0.0);
     vec3 h = normalize(light + vec3(0.0, 0.0, 1.0));
@@ -53,6 +58,7 @@ void main() {
     float shade = clamp(0.35 + 0.65 * diffuse + 0.30 * specular, 0.0, 1.0);
     fragColor = vec4(vec3(shade) * alpha, alpha);
   } else {
-    fragColor = vec4(1.0);
+    vec2 inside = step(vec2(uMargin), local) * step(local, vec2(uSize - uMargin));
+    fragColor = vec4(inside.x * inside.y);
   }
 }

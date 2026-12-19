@@ -29,14 +29,19 @@ A cross-platform **Flutter 3D molecule viewer** for the [RCSB Protein Data Bank]
 - Open any PDB entry by its ID, or one of ten featured ones: hemoglobin, HIV protease with indinavir, the SARS-CoV-2 protease, GFP, DNA, p53 on DNA, and a 59,000-atom chaperonin as a stress test.
 - **Cartoon** view: a Catmull-Rom spline through the Cα atoms, swept with a cross-section that follows each residue's helix, strand (with arrowheads) or coil assignment. The ribbon's width follows the carbonyl C=O direction, so sheets come out flat. DNA and RNA get a backbone tube with their bases as sticks.
 - **Ligand focus:** tap a bound ligand to fly the camera to it. The cartoon turns see-through and the residues within 5 Å of the ligand appear as sticks, showing how the drug sits in its pocket.
-- Ball & stick and spacefill views; color by chain, secondary structure, rainbow (N→C) or element; water on or off.
+- Ball & stick, sticks and spacefill views; color by chain, secondary structure, rainbow (N→C) or element; water and hydrogens on or off.
+- **Ligand catalog:** 1,243 ligands with names, formulas, weights and 2D skeletal-formula thumbnails, bundled so the list works offline. Search by ID, name, synonym ("heme") or formula ("C10H16N5O13P3"). Favorites and recently viewed are saved on the device. The catalog is built by `tool/build_ligand_catalog.py` (RCSB GraphQL API + RDKit 2D layout); RDKit is needed only to rebuild it, not by the app.
+- **Measurements:** tap 2 atoms for a distance, 3 for an angle, 4 for a torsion. Values are drawn in the 3D view (so they're in shared screenshots), and you can keep several. Torsion signs follow the IUPAC convention, checked in tests against real protein backbones: hemoglobin's helices come out at φ ≈ -60°, ψ ≈ -45°, and HIV protease's strands at φ ≈ -120°, ψ ≈ +130°.
+- **Composition panel:** Hill formula and molar mass for ligands (tested against the PDB dictionary: ATP 507.18 g/mol, heme 616.49 g/mol); for full entries, element counts, chains, secondary-structure percentages, ligands and water.
+- Double and triple bonds for dictionary ligands, drawn as parallel cylinders lying in the plane of the neighboring atoms (so they sit flat in rings). Full PDB entries don't record bond orders, so their bonds are drawn single.
 - Tap an atom or a residue to see its element, residue, chain and coordinates.
 
 ### Renderer: one draw call per frame
 - A fragment shader (`shaders/impostor.frag`) ray-traces a lit sphere per pixel into a texture atlas: one cell per atom color, plus a shaded cylinder for bonds.
 - Each frame the CPU projects every atom, bond and ribbon triangle, culls back faces and off-screen items, and depth-sorts everything with a 16-bit counting sort. The result goes out as **one `drawVertices` call** of textured triangles; Flutter's canvas has no depth buffer, so the sort order does the job instead.
+- Every atlas cell keeps a transparent margin, so mipmapped sampling never bleeds one sprite into its neighbor.
 - Distance fog for depth cues. Alpha blending (for the see-through cartoon) works because everything is already sorted.
-- **Trackball rotation** with quaternions, pinch to zoom, two-finger pan, and animated camera flights.
+- **Trackball rotation** with quaternions, with inertia after a flick; pinch to zoom, two-finger pan, auto-rotate, and animated camera flights.
 - A **performance overlay** shows frame timings and draw calls, and can switch live to the original per-atom painter for comparison.
 
 ### mmCIF parser and offline cache
@@ -153,8 +158,10 @@ The suite runs offline (CI runs it on every push). Two opt-in extras: `BENCH=1` 
 |---|---|
 | `test/cif_parser_test.dart` | Real RCSB ligand files in `test/fixtures/` (001, HEM, ATP) and CIF syntax edge cases |
 | `test/structure_parser_test.dart` | Real entries (4HHB, 1HSG, 1BNA, 1CRN): chains, helices/strands, heme–iron, peptide and disulfide bonds, alternate conformations, NMR models |
-| `test/render/scene_test.dart` | Cartoon mesh winding, pocket selection, water toggle, one draw call, back-face culling, picking |
-| `test/viewer_test.dart` | Viewer page: display styles, colors, ligand focus flight, classic renderer toggle |
+| `test/render/scene_test.dart` | Cartoon mesh winding, pocket selection, bond orders, sticks, water/hydrogen toggles, one draw call, back-face culling, picking |
+| `test/viewer_test.dart` | Viewer page: display styles, colors, ligand focus flight, classic renderer toggle, flick inertia, auto-rotate, measuring by tapping, composition sheet |
+| `test/ligand_catalog_test.dart` | Catalog covers every ID, drawings well formed, ATP/heme entries, search ranking, favorites and recents persisted, list widget |
+| `test/geometry_test.dart` | Distance, angle and torsion sign; φ/ψ of real helices and strands; formulas and masses of ATP and heme |
 | `test/camera_test.dart` | Projection handedness, trackball rotation, zoom limits |
 | `test/auth_service_test.dart` | PBKDF2 against RFC test vectors, legacy-hash upgrade, biometric rules |
 | `test/widget_test.dart` | Splash → register → lock flow, lock removing pushed pages, share sheet not locking |
